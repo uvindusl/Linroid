@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.uvindu.linroid.ui.screens.DevicesScreen
+import com.uvindu.linroid.ui.features.HomeUi
 import com.uvindu.linroid.ui.theme.LinroidTheme
 
 class MainActivity : ComponentActivity() {
@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LinroidTheme {
-                DevicesScreen()
+                HomeUi()
             }
         }
     }

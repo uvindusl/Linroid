@@ -30,7 +30,7 @@ class LinroidApp : Application() {
             "KDE Connection Service",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps Linroid  Connected to Linux devices"
+            description = "Keeps Linroid Connected to Linux devices"
         }
 
         val pingChannel = NotificationChannel(
