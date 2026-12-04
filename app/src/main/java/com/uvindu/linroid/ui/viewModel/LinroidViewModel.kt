@@ -31,12 +31,10 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         discovery.broadcastIdentity(viewModelScope)
 
         viewModelScope.launch {
-            discovery.discoveredDevices.collect {
-                deviceMap ->
-                    _devices.value = deviceMap.values.map {
-                        device ->
-                        device.copy(isPaired = isDevicePaired(device.id))
-                    }
+            discovery.discoveredDevices.collect { deviceMap ->
+                _devices.value = deviceMap.values.map { device ->
+                    device.copy(isPaired = isDevicePaired(device.id))
+                }
             }
         }
     }
@@ -49,7 +47,6 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         _statusMessage.value = null
     }
 
-    // connect via TLS and sends a pairing request to laptop
     fun pairDevice(device: Device) {
         viewModelScope.launch {
             val link = getOrConnectLink(device) ?: return@launch
@@ -152,5 +149,4 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         super.onCleared()
         discovery.stop()
     }
-
 }

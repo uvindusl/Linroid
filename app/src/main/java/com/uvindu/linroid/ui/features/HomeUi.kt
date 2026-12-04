@@ -61,7 +61,7 @@ fun HomeUi(
                         Icon(Icons.Rounded.Refresh, contentDescription = "Scan for devices")
                     }
                 }
-                )
+            )
         }
     ) { innerPadding ->
         LazyColumn(
