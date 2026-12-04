@@ -35,8 +35,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.uvindu.linroid.R
-import com.uvindu.linroid.ui.components.LinroidPill
-import com.uvindu.linroid.ui.components.LinroidPrimaryButton
+import com.uvindu.linroid.ui.components.core.LinroidPill
+import com.uvindu.linroid.ui.components.core.LinroidPrimaryButton
 import com.uvindu.linroid.ui.theme.LinroidTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

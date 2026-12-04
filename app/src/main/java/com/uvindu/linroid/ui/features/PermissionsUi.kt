@@ -48,9 +48,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.uvindu.linroid.ui.components.LinroidCard
-import com.uvindu.linroid.ui.components.LinroidPill
-import com.uvindu.linroid.ui.components.LinroidPrimaryButton
+import com.uvindu.linroid.ui.components.core.LinroidCard
+import com.uvindu.linroid.ui.components.core.LinroidPill
+import com.uvindu.linroid.ui.components.core.LinroidPrimaryButton
 import com.uvindu.linroid.ui.theme.LinroidTheme
 
 @Composable
