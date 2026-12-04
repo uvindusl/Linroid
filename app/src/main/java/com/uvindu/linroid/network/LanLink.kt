@@ -65,7 +65,8 @@ class LanLink (
                 tcpPort,
                 true
             ) as SSLSocket).apply {
-                useClientMode = true
+                useClientMode = false
+                needClientAuth = true
                 startHandshake()
             }
 
