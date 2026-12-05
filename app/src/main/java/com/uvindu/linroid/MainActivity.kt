@@ -41,8 +41,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            LinroidTheme {
-                val viewModel: LinroidViewModel = viewModel()
+            val viewModel: LinroidViewModel = viewModel()
+            val dynamicColor by viewModel.dynamicColorEnabled.collectAsState()
+            LinroidTheme(dynamicColor = dynamicColor) {
                 val isDbLoaded by viewModel.isDatabaseLoaded.collectAsState()
                 val savedDevice by viewModel.savedDevice.collectAsState()
                 val devices by viewModel.devices.collectAsState()
@@ -59,6 +60,9 @@ class MainActivity : ComponentActivity() {
                         val active = savedDevice!!
                         HomeUi(
                             device = active,
+                            phoneName = viewModel.phoneName,
+                            phoneId = viewModel.phoneId,
+                            dynamicColorEnabled = dynamicColor,
                             remoteClipboard = remoteClipboard,
                             mprisState = mprisState,
                             runCommands = runCommands,
@@ -78,6 +82,12 @@ class MainActivity : ComponentActivity() {
                             onMprisVolumeChange = { viewModel.setMprisVolume(active, it) },
                             onOpenCommands = { viewModel.loadRunCommands(active) },
                             onRunCommand = { viewModel.executeRunCommand(active, it) },
+                            onDynamicColorChange = { viewModel.setDynamicColor(it) },
+                            onDistroChange = { viewModel.updateSavedDistro(it) },
+                            onUnpair = {
+                                step = OnboardingStep.WELCOME
+                                viewModel.unpairDevice(active)
+                            },
                         )
                     }
 

@@ -15,6 +15,7 @@ import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DistroTypes
 import com.uvindu.linroid.model.MprisState
 import com.uvindu.linroid.model.RunCommand
+import com.uvindu.linroid.network.DeviceIdentity
 import com.uvindu.linroid.network.LanDiscovery
 import com.uvindu.linroid.network.LanLink
 import com.uvindu.linroid.network.NetworkPacket
@@ -50,6 +51,12 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
 
     private val _runCommands = MutableStateFlow<List<RunCommand>>(emptyList())
     val runCommands: StateFlow<List<RunCommand>> = _runCommands.asStateFlow()
+
+    private val _dynamicColorEnabled = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
+    val dynamicColorEnabled: StateFlow<Boolean> = _dynamicColorEnabled.asStateFlow()
+
+    val phoneName: String = DeviceIdentity.getDeviceName(application)
+    val phoneId: String = DeviceIdentity.getDeviceId(application)
 
     private val mediaNotification = MediaNotificationManager(application) { action ->
         val active = _savedDevice.value ?: _devices.value.firstOrNull { it.isPaired } ?: return@MediaNotificationManager
@@ -124,6 +131,19 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val entity = device.copy(linuxDistro = distro, isPaired = true).toEntity()
             deviceDao.insertDevice(entity)
+        }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        prefs.edit { putBoolean("dynamic_color", enabled) }
+        _dynamicColorEnabled.value = enabled
+    }
+
+    fun updateSavedDistro(distro: DistroTypes) {
+        val saved = _savedDevice.value ?: return
+        viewModelScope.launch {
+            deviceDao.updateDistro(saved.id, distro)
+            _statusMessage.value = "Distro updated to ${distro.name}"
         }
     }
 

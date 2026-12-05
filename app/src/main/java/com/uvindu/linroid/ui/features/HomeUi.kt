@@ -71,6 +71,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeUi(
     device: Device,
+    phoneName: String = "Android",
+    phoneId: String = "—",
+    dynamicColorEnabled: Boolean = true,
     remoteClipboard: String? = null,
     mprisState: MprisState = MprisState(),
     runCommands: List<RunCommand> = emptyList(),
@@ -90,6 +93,9 @@ fun HomeUi(
     onMprisVolumeChange: (Int) -> Unit = {},
     onOpenCommands: () -> Unit = {},
     onRunCommand: (RunCommand) -> Unit = {},
+    onDynamicColorChange: (Boolean) -> Unit = {},
+    onDistroChange: (DistroTypes) -> Unit = {},
+    onUnpair: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
@@ -328,16 +334,15 @@ fun HomeUi(
                     onRunCommand = onRunCommand
                 )
 
-                else -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Settings coming next",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                else -> SettingsUi(
+                    device = device,
+                    phoneName = phoneName,
+                    phoneId = phoneId,
+                    dynamicColorEnabled = dynamicColorEnabled,
+                    onDynamicColorChange = onDynamicColorChange,
+                    onDistroChange = onDistroChange,
+                    onUnpair = onUnpair
+                )
             }
         }
     }
