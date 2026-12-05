@@ -19,7 +19,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.uvindu.linroid.model.Device
+import com.uvindu.linroid.model.DistroTypes
 import com.uvindu.linroid.ui.features.ConnectionUI
+import com.uvindu.linroid.ui.features.HomeUi
 import com.uvindu.linroid.ui.features.PermissionsUi
 import com.uvindu.linroid.ui.features.WelcomeUi
 import com.uvindu.linroid.ui.theme.LinroidTheme
@@ -28,7 +31,8 @@ import com.uvindu.linroid.ui.viewModel.LinroidViewModel
 private enum class OnboardingStep {
     WELCOME,
     PERMISSIONS,
-    CONNECTION
+    CONNECTION,
+    HOME
 }
 
 class MainActivity : ComponentActivity() {
@@ -41,11 +45,13 @@ class MainActivity : ComponentActivity() {
                 val devices by viewModel.devices.collectAsState()
                 var step by remember { mutableStateOf(OnboardingStep.WELCOME) }
 
-                BackHandler(enabled = step != OnboardingStep.WELCOME) {
+                var selectedDevice by remember { mutableStateOf<Device?>(null) }
+
+                BackHandler(enabled = step != OnboardingStep.WELCOME && step != OnboardingStep.HOME) {
                     step = when (step) {
                         OnboardingStep.CONNECTION -> OnboardingStep.PERMISSIONS
                         OnboardingStep.PERMISSIONS -> OnboardingStep.WELCOME
-                        OnboardingStep.WELCOME -> OnboardingStep.WELCOME
+                        OnboardingStep.WELCOME, OnboardingStep.HOME -> OnboardingStep.WELCOME
                     }
                 }
 
@@ -80,8 +86,22 @@ class MainActivity : ComponentActivity() {
                             devices = devices,
                             onRefresh = { viewModel.refresh() },
                             onPairDevice = { viewModel.pairDevice(it) },
-                            onContinue = { /* Next: Distro setup screen */ }
+                            onContinue = { device ->
+                                selectedDevice = device.copy(linuxDistro = DistroTypes.Omarchy)
+                                step = OnboardingStep.HOME
+                            }
                         )
+                        OnboardingStep.HOME -> {
+                            val active = devices.find { it.id == selectedDevice?.id }
+                                ?.copy(linuxDistro = DistroTypes.Omarchy)
+                                ?: selectedDevice
+                            if (active != null) {
+                                HomeUi(
+                                    device = active,
+                                    onRefresh = { viewModel.refresh() },
+                                )
+                            }
+                        }
                     }
                 }
             }
