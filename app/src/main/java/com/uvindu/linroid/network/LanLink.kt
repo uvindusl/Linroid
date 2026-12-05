@@ -151,6 +151,16 @@ class LanLink (
         )
     }
 
+    /** Requests the current battery charge and charging state from the Linux PC. */
+    suspend fun requestBattery(): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_BATTERY_REQUEST,
+                body = JSONObject().put("request", true)
+            )
+        )
+    }
+
     /** Closes the TLS socket and cancels the background reader job. */
     fun close() {
         readerJob?.cancel()

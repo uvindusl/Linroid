@@ -6,7 +6,11 @@ import android.util.Base64
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.uvindu.linroid.data.local.LinroidDatabase
+import com.uvindu.linroid.data.local.toEntity
+import com.uvindu.linroid.data.local.toModel
 import com.uvindu.linroid.model.Device
+import com.uvindu.linroid.model.DistroTypes
 import com.uvindu.linroid.network.LanDiscovery
 import com.uvindu.linroid.network.LanLink
 import com.uvindu.linroid.network.NetworkPacket
@@ -17,12 +21,20 @@ import kotlinx.coroutines.launch
 
 class LinroidViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("linroid_paired", Context.MODE_PRIVATE)
+    private val deviceDao = LinroidDatabase.getDatabase(application).deviceDao()
     private val peerCerts = mutableMapOf<String, ByteArray>()
     private val links = mutableMapOf<String, LanLink>()
     private val discovery = LanDiscovery(application)
 
+    private val _isDatabaseLoaded = MutableStateFlow(false)
+    val isDatabaseLoaded: StateFlow<Boolean> = _isDatabaseLoaded.asStateFlow()
+
+    private val _savedDevice = MutableStateFlow<Device?>(null)
+    val savedDevice: StateFlow<Device?> = _savedDevice.asStateFlow()
+
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     val devices: StateFlow<List<Device>> = _devices.asStateFlow()
+
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
@@ -31,9 +43,42 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         discovery.broadcastIdentity(viewModelScope)
 
         viewModelScope.launch {
+            deviceDao.getDeviceDetails().collect { entity ->
+                val currentSaved = _savedDevice.value
+                val discovered = _devices.value.find { it.id == entity?.id }
+                _savedDevice.value = entity?.toModel()?.copy(
+                    isReachable = discovered?.isReachable ?: false,
+                    batteryLevel = discovered?.batteryLevel ?: currentSaved?.batteryLevel,
+                    isCharging = discovered?.isCharging ?: (currentSaved?.isCharging ?: false)
+                )
+                _isDatabaseLoaded.value = true
+            }
+        }
+
+        viewModelScope.launch {
             discovery.discoveredDevices.collect { deviceMap ->
+                val currentById = _devices.value.associateBy { it.id }
                 _devices.value = deviceMap.values.map { device ->
-                    device.copy(isPaired = isDevicePaired(device.id))
+                    val prev = currentById[device.id]
+                    device.copy(
+                        isPaired = isDevicePaired(device.id),
+                        batteryLevel = prev?.batteryLevel,
+                        isCharging = prev?.isCharging ?: false
+                    )
+                }
+
+                // Update reachability on the saved device and auto-fetch battery if online
+                _savedDevice.value?.let { saved ->
+                    val online = deviceMap[saved.id]
+                    val wasReachable = saved.isReachable
+                    val nowReachable = online != null
+                    _savedDevice.value = saved.copy(
+                        ipAddress = online?.ipAddress ?: saved.ipAddress,
+                        isReachable = nowReachable
+                    )
+                    if (nowReachable && !wasReachable) {
+                        getOrConnectLink(_savedDevice.value!!)?.requestBattery()
+                    }
                 }
             }
         }
@@ -41,10 +86,27 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
 
     fun refresh() {
         discovery.broadcastIdentity(viewModelScope)
+        viewModelScope.launch {
+            val target = _savedDevice.value
+            if (target != null) {
+                getOrConnectLink(target)?.requestBattery()
+            } else {
+                _devices.value.filter { it.isPaired }.forEach { device ->
+                    getOrConnectLink(device)?.requestBattery()
+                }
+            }
+        }
     }
 
     fun clearStatus() {
         _statusMessage.value = null
+    }
+
+    fun savePairedDevice(device: Device, distro: DistroTypes = DistroTypes.Omarchy) {
+        viewModelScope.launch {
+            val entity = device.copy(linuxDistro = distro, isPaired = true).toEntity()
+            deviceDao.insertDevice(entity)
+        }
     }
 
     fun pairDevice(device: Device) {
@@ -61,7 +123,10 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     fun unpairDevice(device: Device) {
         viewModelScope.launch {
             links[device.id]?.unpair()
+            links[device.id]?.close()
+            links.remove(device.id)
             setPaired(device.id, false)
+            deviceDao.deleteDevice(device.id)
             _statusMessage.value = "Unpaired from ${device.name}"
         }
     }
@@ -116,6 +181,27 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
                 val msg = packet.body.optString("message", "Ping!")
                 _statusMessage.value = "$deviceName: $msg"
             }
+            NetworkPacket.TYPE_BATTERY -> {
+                val charge = packet.body.optInt("currentCharge", -1)
+                val charging = packet.body.optBoolean("isCharging", false)
+                if (charge >= 0) {
+                    _devices.value = _devices.value.map {
+                        if (it.id == deviceId) {
+                            it.copy(batteryLevel = charge, isCharging = charging)
+                        } else {
+                            it
+                        }
+                    }
+                    _savedDevice.value?.let { saved ->
+                        if (saved.id == deviceId) {
+                            _savedDevice.value = saved.copy(
+                                batteryLevel = charge,
+                                isCharging = charging
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -148,5 +234,7 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         super.onCleared()
         discovery.stop()
+        links.values.forEach { it.close() }
+        links.clear()
     }
 }
