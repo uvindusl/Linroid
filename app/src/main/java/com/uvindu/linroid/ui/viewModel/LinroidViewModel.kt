@@ -197,6 +197,37 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun sendMouseMove(device: Device, dx: Float, dy: Float) {
+        viewModelScope.launch {
+            getOrConnectLink(device)?.sendMouseMove(dx, dy)
+        }
+    }
+
+    fun sendMouseClick(device: Device, clickType: String) {
+        viewModelScope.launch {
+            getOrConnectLink(device)?.sendMouseClick(clickType)
+        }
+    }
+
+    fun sendMouseScroll(device: Device, dy: Float) {
+        viewModelScope.launch {
+            getOrConnectLink(device)?.sendMouseScroll(dy)
+        }
+    }
+
+    fun sendRemoteKey(device: Device, text: String) {
+        if (text.isEmpty()) return
+        viewModelScope.launch {
+            getOrConnectLink(device)?.sendKey(text)
+        }
+    }
+
+    fun sendRemoteSpecialKey(device: Device, code: Int) {
+        viewModelScope.launch {
+            getOrConnectLink(device)?.sendSpecialKey(code)
+        }
+    }
+
     fun loadMprisPlayers(device: Device) {
         viewModelScope.launch {
             getOrConnectLink(device)?.apply {

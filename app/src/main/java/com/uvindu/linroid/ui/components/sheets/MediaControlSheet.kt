@@ -1,4 +1,4 @@
-package com.uvindu.linroid.ui.components
+package com.uvindu.linroid.ui.components.sheets
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas

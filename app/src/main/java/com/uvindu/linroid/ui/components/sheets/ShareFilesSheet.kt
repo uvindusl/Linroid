@@ -1,4 +1,4 @@
-package com.uvindu.linroid.ui.components
+package com.uvindu.linroid.ui.components.sheets
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult

@@ -24,9 +24,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.uvindu.linroid.model.MprisState
-import com.uvindu.linroid.ui.components.ClipboardSyncSheet
-import com.uvindu.linroid.ui.components.MediaControlSheet
-import com.uvindu.linroid.ui.components.ShareFilesSheet
+import com.uvindu.linroid.ui.components.sheets.ClipboardSyncSheet
+import com.uvindu.linroid.ui.components.sheets.MediaControlSheet
+import com.uvindu.linroid.ui.components.sheets.RemoteInputSheet
+import com.uvindu.linroid.ui.components.sheets.ShareFilesSheet
 import com.uvindu.linroid.ui.components.GroupedListItem
 import com.uvindu.linroid.ui.theme.LinroidTheme
 
@@ -98,6 +99,11 @@ fun QuickActionUi(
     onSendClipboard: (String) -> Unit = {},
     onSendTextOrUrl: (String) -> Unit = {},
     onSendFile: (Uri) -> Unit = {},
+    onMouseMove: (Float, Float) -> Unit = { _, _ -> },
+    onMouseClick: (String) -> Unit = {},
+    onMouseScroll: (Float) -> Unit = {},
+    onSendRemoteText: (String) -> Unit = {},
+    onSendSpecialKey: (Int) -> Unit = {},
     onOpenMedia: () -> Unit = {},
     onSelectMprisPlayer: (String) -> Unit = {},
     onMprisAction: (String) -> Unit = {},
@@ -106,6 +112,7 @@ fun QuickActionUi(
 ) {
     var showClipboardSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
+    var showRemoteSheet by remember { mutableStateOf(false) }
     var showMediaSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -127,6 +134,7 @@ fun QuickActionUi(
                         "ping" -> onPing()
                         "clipboard" -> showClipboardSheet = true
                         "share" -> showShareSheet = true
+                        "remote" -> showRemoteSheet = true
                         "media" -> {
                             onOpenMedia()
                             showMediaSheet = true
@@ -164,6 +172,17 @@ fun QuickActionUi(
                 onSendTextOrUrl(url)
                 showShareSheet = false
             }
+        )
+    }
+
+    if (showRemoteSheet) {
+        RemoteInputSheet(
+            onDismiss = { showRemoteSheet = false },
+            onMouseMove = onMouseMove,
+            onMouseClick = onMouseClick,
+            onMouseScroll = onMouseScroll,
+            onSendText = onSendRemoteText,
+            onSpecialKey = onSendSpecialKey
         )
     }
 

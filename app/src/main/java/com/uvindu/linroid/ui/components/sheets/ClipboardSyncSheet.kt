@@ -1,4 +1,4 @@
-package com.uvindu.linroid.ui.components
+package com.uvindu.linroid.ui.components.sheets
 
 import android.content.ClipData
 import android.content.ClipboardManager

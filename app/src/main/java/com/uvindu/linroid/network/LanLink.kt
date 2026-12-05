@@ -375,6 +375,63 @@ class LanLink (
         }
     }
 
+    /** Sends relative mouse cursor movement to the Linux PC. */
+    suspend fun sendMouseMove(dx: Float, dy: Float): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MOUSEPAD_REQUEST,
+                body = JSONObject().apply {
+                    put("dx", dx.toDouble())
+                    put("dy", dy.toDouble())
+                }
+            )
+        )
+    }
+
+    /** Sends a mouse click ("singleclick", "rightclick", "middleclick", "doubleclick"). */
+    suspend fun sendMouseClick(clickType: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MOUSEPAD_REQUEST,
+                body = JSONObject().put(clickType, true)
+            )
+        )
+    }
+
+    /** Sends vertical scroll delta to the Linux PC. */
+    suspend fun sendMouseScroll(dy: Float): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MOUSEPAD_REQUEST,
+                body = JSONObject().apply {
+                    put("scroll", true)
+                    put("dx", 0.0)
+                    put("dy", dy.toDouble())
+                }
+            )
+        )
+    }
+
+    /** Sends typed text/characters to the Linux PC. */
+    suspend fun sendKey(text: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MOUSEPAD_REQUEST,
+                body = JSONObject().put("key", text)
+            )
+        )
+    }
+
+    /** Sends a KDE Connect specialKey code (e.g. 1=Backspace, 12=Enter, 20=Esc). */
+    suspend fun sendSpecialKey(specialKey: Int): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MOUSEPAD_REQUEST,
+                body = JSONObject().put("specialKey", specialKey)
+            )
+        )
+    }
+
     /** Closes the TLS socket and cancels the background reader job. */
     fun close() {
         readerJob?.cancel()
