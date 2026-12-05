@@ -1,14 +1,10 @@
 package com.uvindu.linroid.ui.features
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +18,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,9 +42,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +65,7 @@ import com.uvindu.linroid.ui.components.DistroAsciiArt
 import com.uvindu.linroid.ui.components.core.LinroidPill
 import com.uvindu.linroid.ui.theme.LinroidTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +92,8 @@ fun HomeUi(
     onRunCommand: (RunCommand) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { 3 })
+    val coroutineScope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(isRefreshing) {
@@ -118,7 +118,7 @@ fun HomeUi(
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        when (selectedTab) {
+                        when (pagerState.currentPage) {
                             1 -> "Quick Actions"
                             2 -> "Settings"
                             else -> "Linroid"
@@ -129,18 +129,18 @@ fun HomeUi(
         },
         bottomBar = {
             BottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it }
+                selectedTab = pagerState.currentPage,
+                onTabSelected = { page ->
+                    coroutineScope.launch { pagerState.animateScrollToPage(page) }
+                }
             )
         }
     ) { innerPadding ->
-        AnimatedContent(
-            targetState = selectedTab,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            label = "home_tab_transition"
+                .padding(innerPadding)
         ) { tab ->
             when (tab) {
                 0 -> PullToRefreshBox(
@@ -290,7 +290,7 @@ fun HomeUi(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         FilledTonalButton(
-                            onClick = { selectedTab = 1 },
+                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
                             shape = RoundedCornerShape(28.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
