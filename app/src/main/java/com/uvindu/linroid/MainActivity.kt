@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
                                 HomeUi(
                                     device = active,
                                     onRefresh = { viewModel.refresh() },
+                                    onPing = { viewModel.pingDevice(active) },
                                 )
                             }
                         }

@@ -44,6 +44,7 @@ import com.uvindu.linroid.ui.theme.LinroidTheme
 fun HomeUi(
     device: Device,
     onRefresh: () -> Unit = {},
+    onPing: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -142,16 +143,9 @@ fun HomeUi(
                     )
                 }
 
-                1 -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Quick Actions coming next",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                1 -> QuickActionUi(
+                    onPing = onPing
+                )
 
                 else -> Box(
                     modifier = Modifier.fillMaxSize(),

@@ -1,0 +1,117 @@
+package com.uvindu.linroid.ui.features
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.uvindu.linroid.ui.components.GroupedListItem
+import com.uvindu.linroid.ui.theme.LinroidTheme
+
+private data class QuickActionEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val badgeColor: Color,
+    val iconTint: Color
+)
+
+private val quickActions = listOf(
+    QuickActionEntry(
+        id = "ping",
+        title = "Ping Laptop",
+        subtitle = "Send an instant desktop notification",
+        icon = Icons.Rounded.Notifications,
+        badgeColor = Color(0xFFD5B8FF),
+        iconTint = Color(0xFF3E1878)
+    ),
+    QuickActionEntry(
+        id = "clipboard",
+        title = "Clipboard Sync",
+        subtitle = "Send or receive copied text",
+        icon = Icons.AutoMirrored.Rounded.Send,
+        badgeColor = Color(0xFFA7D8FF),
+        iconTint = Color(0xFF003B64)
+    ),
+    QuickActionEntry(
+        id = "share",
+        title = "Share Files & Links",
+        subtitle = "Send files, photos, or URLs to Linux",
+        icon = Icons.Rounded.Share,
+        badgeColor = Color(0xFFDAE9A6),
+        iconTint = Color(0xFF334400)
+    ),
+    QuickActionEntry(
+        id = "remote",
+        title = "Remote Input",
+        subtitle = "Control mouse cursor and keyboard",
+        icon = Icons.Rounded.Edit,
+        badgeColor = Color(0xFFFFD8A8),
+        iconTint = Color(0xFF5D3200)
+    ),
+    QuickActionEntry(
+        id = "media",
+        title = "Media Controls",
+        subtitle = "Play, pause, and adjust volume (MPRIS)",
+        icon = Icons.Rounded.PlayArrow,
+        badgeColor = Color(0xFFB5F0D2),
+        iconTint = Color(0xFF00452B)
+    ),
+    QuickActionEntry(
+        id = "commands",
+        title = "Run Commands",
+        subtitle = "Trigger custom Linux shell commands",
+        icon = Icons.Rounded.Settings,
+        badgeColor = Color(0xFFFFC8D8),
+        iconTint = Color(0xFF66102F)
+    )
+)
+
+@Composable
+fun QuickActionUi(
+    onPing: () -> Unit = {},
+    onFeatureClick: (String) -> Unit = {}
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        itemsIndexed(quickActions, key = { _, item -> item.id }) { index, item ->
+            GroupedListItem(
+                title = item.title,
+                subtitle = item.subtitle,
+                icon = item.icon,
+                badgeColor = item.badgeColor,
+                iconTint = item.iconTint,
+                isFirst = index == 0,
+                isLast = index == quickActions.lastIndex,
+                onClick = {
+                    if (item.id == "ping") onPing() else onFeatureClick(item.title)
+                }
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun QuickActionUiPreview() {
+    LinroidTheme {
+        QuickActionUi()
+    }
+}
