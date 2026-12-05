@@ -9,8 +9,10 @@ import androidx.lifecycle.viewModelScope
 import com.uvindu.linroid.data.local.LinroidDatabase
 import com.uvindu.linroid.data.local.toEntity
 import com.uvindu.linroid.data.local.toModel
+import com.uvindu.linroid.media.MediaNotificationManager
 import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DistroTypes
+import com.uvindu.linroid.model.MprisState
 import com.uvindu.linroid.network.LanDiscovery
 import com.uvindu.linroid.network.LanLink
 import com.uvindu.linroid.network.NetworkPacket
@@ -40,6 +42,14 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
 
     private val _remoteClipboard = MutableStateFlow<String?>(null)
     val remoteClipboard: StateFlow<String?> = _remoteClipboard.asStateFlow()
+
+    private val _mprisState = MutableStateFlow(MprisState())
+    val mprisState: StateFlow<MprisState> = _mprisState.asStateFlow()
+
+    private val mediaNotification = MediaNotificationManager(application) { action ->
+        val active = _savedDevice.value ?: _devices.value.firstOrNull { it.isPaired } ?: return@MediaNotificationManager
+        sendMprisAction(active, action)
+    }
 
     init {
         discovery.start(viewModelScope)
@@ -173,6 +183,47 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun loadMprisPlayers(device: Device) {
+        viewModelScope.launch {
+            getOrConnectLink(device)?.apply {
+                requestMprisPlayers()
+                requestSystemVolumeSinks()
+            }
+        }
+    }
+
+    fun selectMprisPlayer(device: Device, player: String) {
+        _mprisState.value = _mprisState.value.copy(selectedPlayer = player)
+        viewModelScope.launch {
+            getOrConnectLink(device)?.requestMprisStatus(player)
+        }
+    }
+
+    fun sendMprisAction(device: Device, action: String) {
+        val player = _mprisState.value.selectedPlayer ?: return
+        viewModelScope.launch {
+            getOrConnectLink(device)?.sendMprisAction(player, action)
+        }
+    }
+
+    fun setMprisVolume(device: Device, percent: Int) {
+        val state = _mprisState.value
+        val sinkName = state.systemSinkName
+        if (sinkName != null) {
+            val raw = ((percent.coerceIn(0, 100) / 100.0) * state.systemMaxVolume).toInt()
+            _mprisState.value = state.copy(systemVolume = percent)
+            viewModelScope.launch {
+                getOrConnectLink(device)?.setSystemVolume(sinkName, raw)
+            }
+        } else {
+            val player = state.selectedPlayer ?: return
+            _mprisState.value = state.copy(volume = percent)
+            viewModelScope.launch {
+                getOrConnectLink(device)?.setMprisVolume(player, percent)
+            }
+        }
+    }
+
     private suspend fun getOrConnectLink(device: Device): LanLink? {
         val existing = links[device.id]
         if (existing != null && existing.isConnected) return existing
@@ -240,6 +291,107 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
                     _remoteClipboard.value = content
                 }
             }
+            NetworkPacket.TYPE_MPRIS -> {
+                val body = packet.body
+                val current = _mprisState.value
+
+                if (body.has("playerList")) {
+                    val arr = body.optJSONArray("playerList")
+                    val players = buildList {
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                val name = arr.optString(i, "")
+                                if (name.isNotBlank()) add(name)
+                            }
+                        }
+                    }
+                    val activePlayer = current.selectedPlayer?.takeIf { it in players }
+                        ?: players.firstOrNull()
+                    _mprisState.value = current.copy(
+                        players = players,
+                        selectedPlayer = activePlayer
+                    )
+                    if (activePlayer != null) {
+                        viewModelScope.launch {
+                            links[deviceId]?.requestMprisStatus(activePlayer)
+                        }
+                    }
+                } else {
+                    val player = body.optString("player", "")
+                    val port = packet.payloadTransferInfo?.optInt("port", -1) ?: -1
+                    val size = packet.payloadSize ?: -1L
+                    if (body.optBoolean("transferringAlbumArt", false) && port > 0 && size > 0) {
+                        viewModelScope.launch {
+                            val bytes = links[deviceId]?.receivePayload(port, size)
+                            if (bytes != null) {
+                                val updated = _mprisState.value.copy(albumArtBytes = bytes)
+                                _mprisState.value = updated
+                                mediaNotification.update(updated)
+                            }
+                        }
+                    } else if (player.isNotBlank() && (current.selectedPlayer == null || current.selectedPlayer == player)) {
+                        val newArtUrl = if (body.has("albumArtUrl")) {
+                            body.optString("albumArtUrl", "")
+                        } else {
+                            current.albumArtUrl
+                        }
+                        val artChanged = newArtUrl.isNotBlank() && newArtUrl != current.albumArtUrl
+
+                        val updated = current.copy(
+                            selectedPlayer = player,
+                            title = if (body.has("title")) body.optString("title", "") else current.title,
+                            artist = if (body.has("artist")) body.optString("artist", "") else current.artist,
+                            isPlaying = if (body.has("isPlaying")) body.optBoolean("isPlaying", false) else current.isPlaying,
+                            volume = if (body.has("volume")) body.optInt("volume", current.volume) else current.volume,
+                            albumArtUrl = newArtUrl,
+                            albumArtBytes = if (newArtUrl.isBlank()) null else current.albumArtBytes
+                        )
+                        _mprisState.value = updated
+                        mediaNotification.update(updated)
+
+                        if (artChanged) {
+                            viewModelScope.launch {
+                                links[deviceId]?.requestAlbumArt(player, newArtUrl)
+                            }
+                        }
+                    }
+                }
+            }
+            NetworkPacket.TYPE_SYSTEMVOLUME -> {
+                val body = packet.body
+                val current = _mprisState.value
+                if (body.has("sinkList")) {
+                    val arr = body.optJSONArray("sinkList")
+                    var chosen: org.json.JSONObject? = null
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val item = arr.optJSONObject(i) ?: continue
+                            if (chosen == null || item.optBoolean("enabled", false)) {
+                                chosen = item
+                                if (item.optBoolean("enabled", false)) break
+                            }
+                        }
+                    }
+                    if (chosen != null) {
+                        val maxVol = chosen.optInt("maxVolume", 100).coerceAtLeast(1)
+                        val rawVol = chosen.optInt("volume", 0)
+                        val pct = ((rawVol.toDouble() / maxVol) * 100.0).toInt().coerceIn(0, 100)
+                        _mprisState.value = current.copy(
+                            systemSinkName = chosen.optString("name", ""),
+                            systemSinkLabel = chosen.optString("description", ""),
+                            systemVolume = pct,
+                            systemMaxVolume = maxVol
+                        )
+                    }
+                } else if (body.has("name") && body.optString("name") == current.systemSinkName) {
+                    val rawVol = body.optInt("volume", -1)
+                    if (rawVol >= 0) {
+                        val pct = ((rawVol.toDouble() / current.systemMaxVolume.coerceAtLeast(1)) * 100.0)
+                            .toInt().coerceIn(0, 100)
+                        _mprisState.value = current.copy(systemVolume = pct)
+                    }
+                }
+            }
         }
     }
 
@@ -271,6 +423,7 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
+        mediaNotification.release()
         discovery.stop()
         links.values.forEach { it.close() }
         links.clear()

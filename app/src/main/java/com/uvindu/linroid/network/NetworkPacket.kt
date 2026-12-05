@@ -38,6 +38,8 @@ data class NetworkPacket(
         const val TYPE_MOUSEPAD_REQUEST = "kdeconnect.mousepad.request"
         const val TYPE_MPRIS = "kdeconnect.mpris"
         const val TYPE_MPRIS_REQUEST = "kdeconnect.mpris.request"
+        const val TYPE_SYSTEMVOLUME = "kdeconnect.systemvolume"
+        const val TYPE_SYSTEMVOLUME_REQUEST = "kdeconnect.systemvolume.request"
         const val TYPE_FINDMYPHONE_REQUEST = "kdeconnect.findmyphone.request"
 
         fun fromJson(line: String): NetworkPacket? {

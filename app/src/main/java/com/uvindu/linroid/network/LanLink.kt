@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.BufferedWriter
+import java.io.DataInputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
@@ -189,6 +190,116 @@ class LanLink (
                 body = JSONObject().put("text", text)
             )
         )
+    }
+
+    /** Requests the list of active MPRIS media players on Linux. */
+    suspend fun requestMprisPlayers(): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MPRIS_REQUEST,
+                body = JSONObject().put("requestPlayerList", true)
+            )
+        )
+    }
+
+    /** Requests current track info and volume for [player]. */
+    suspend fun requestMprisStatus(player: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MPRIS_REQUEST,
+                body = JSONObject().apply {
+                    put("player", player)
+                    put("requestNowPlaying", true)
+                    put("requestVolume", true)
+                }
+            )
+        )
+    }
+
+    /** Sends an MPRIS playback action ("PlayPause", "Next", "Previous", "Stop"). */
+    suspend fun sendMprisAction(player: String, action: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MPRIS_REQUEST,
+                body = JSONObject().apply {
+                    put("player", player)
+                    put("action", action)
+                }
+            )
+        )
+    }
+
+    /** Sets the MPRIS player volume (0..100). */
+    suspend fun setMprisVolume(player: String, volume: Int): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MPRIS_REQUEST,
+                body = JSONObject().apply {
+                    put("player", player)
+                    put("setVolume", volume.coerceIn(0, 100))
+                }
+            )
+        )
+    }
+
+    /** Requests the list of audio output sinks and their system volumes from Linux. */
+    suspend fun requestSystemVolumeSinks(): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_SYSTEMVOLUME_REQUEST,
+                body = JSONObject().put("requestSinks", true)
+            )
+        )
+    }
+
+    /** Sets the Linux system master volume for [sinkName] (0..maxVolume). */
+    suspend fun setSystemVolume(sinkName: String, rawVolume: Int): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_SYSTEMVOLUME_REQUEST,
+                body = JSONObject().apply {
+                    put("name", sinkName)
+                    put("volume", rawVolume.coerceAtLeast(0))
+                }
+            )
+        )
+    }
+
+    /** Requests album art bytes for [albumArtUrl] from the Linux PC. */
+    suspend fun requestAlbumArt(player: String, albumArtUrl: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_MPRIS_REQUEST,
+                body = JSONObject().apply {
+                    put("player", player)
+                    put("albumArtUrl", albumArtUrl)
+                }
+            )
+        )
+    }
+
+    /** Downloads a binary payload (e.g. album art) from Linux over a TLS payload socket. */
+    suspend fun receivePayload(port: Int, payloadSize: Long): ByteArray? = withContext(Dispatchers.IO) {
+        if (payloadSize <= 0L || payloadSize > 20L * 1024 * 1024) return@withContext null
+        try {
+            val sslContext = CertificationManager.createSslContext(
+                context = context,
+                expectedPeerCert = expectedPeerCert
+            )
+            val socket = (sslContext.socketFactory.createSocket() as SSLSocket).apply {
+                connect(InetSocketAddress(ipAddress, port), 5000)
+                useClientMode = true
+                startHandshake()
+            }
+            socket.use { tls ->
+                val buffer = ByteArray(payloadSize.toInt())
+                DataInputStream(tls.inputStream).readFully(buffer)
+                buffer
+            }
+        } catch (e: Exception) {
+            Log.e("LanLink", "Payload download failed on port $port: ${e.message}")
+            null
+        }
     }
 
     /** Closes the TLS socket and cancels the background reader job. */

@@ -12,6 +12,7 @@ class LinroidApp : Application() {
         const val CHANNEL_CONNECTION = "kde_connection"
         const val CHANNEL_PING = "kde_ping"
         const val CHANNEL_FILES = "kde_files"
+        const val CHANNEL_MEDIA = "kde_media"
 
         lateinit var appContext: Context private set
     }
@@ -49,8 +50,16 @@ class LinroidApp : Application() {
             description = "Progress and completion for shared files"
         }
 
+        val mediaChannel = NotificationChannel(
+            CHANNEL_MEDIA,
+            "Media Controls",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Shows Linux Now Playing media controls"
+        }
+
         manager.createNotificationChannels(
-            listOf(connectionChannel, pingChannel, filesChannel)
+            listOf(connectionChannel, pingChannel, filesChannel, mediaChannel)
         )
     }
 }

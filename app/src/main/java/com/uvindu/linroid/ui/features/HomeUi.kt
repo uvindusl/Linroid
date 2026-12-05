@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DeviceType
 import com.uvindu.linroid.model.DistroTypes
+import com.uvindu.linroid.model.MprisState
 import com.uvindu.linroid.ui.components.BottomBar
 import com.uvindu.linroid.ui.components.DistroAsciiArt
 import com.uvindu.linroid.ui.components.core.LinroidPill
@@ -70,10 +71,15 @@ import kotlinx.coroutines.delay
 fun HomeUi(
     device: Device,
     remoteClipboard: String? = null,
+    mprisState: MprisState = MprisState(),
     onRefresh: () -> Unit = {},
     onPing: () -> Unit = {},
     onSendClipboard: (String) -> Unit = {},
     onSendTextOrUrl: (String) -> Unit = {},
+    onOpenMedia: () -> Unit = {},
+    onSelectMprisPlayer: (String) -> Unit = {},
+    onMprisAction: (String) -> Unit = {},
+    onMprisVolumeChange: (Int) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -292,9 +298,14 @@ fun HomeUi(
 
                 1 -> QuickActionUi(
                     remoteClipboard = remoteClipboard,
+                    mprisState = mprisState,
                     onPing = onPing,
                     onSendClipboard = onSendClipboard,
-                    onSendTextOrUrl = onSendTextOrUrl
+                    onSendTextOrUrl = onSendTextOrUrl,
+                    onOpenMedia = onOpenMedia,
+                    onSelectMprisPlayer = onSelectMprisPlayer,
+                    onMprisAction = onMprisAction,
+                    onMprisVolumeChange = onMprisVolumeChange
                 )
 
                 else -> Box(

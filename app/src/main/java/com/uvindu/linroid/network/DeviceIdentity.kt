@@ -20,6 +20,7 @@ object DeviceIdentity{
         NetworkPacket.TYPE_BATTERY,
         NetworkPacket.TYPE_RUNCOMMAND,
         NetworkPacket.TYPE_MPRIS,
+        NetworkPacket.TYPE_SYSTEMVOLUME,
         NetworkPacket.TYPE_SHARE_REQUEST,
         NetworkPacket.TYPE_FINDMYPHONE_REQUEST
     )
@@ -32,6 +33,7 @@ object DeviceIdentity{
         NetworkPacket.TYPE_RUNCOMMAND_REQUEST,
         NetworkPacket.TYPE_MOUSEPAD_REQUEST,
         NetworkPacket.TYPE_MPRIS_REQUEST,
+        NetworkPacket.TYPE_SYSTEMVOLUME_REQUEST,
         NetworkPacket.TYPE_SHARE_REQUEST,
         NetworkPacket.TYPE_FINDMYPHONE_REQUEST
     )
