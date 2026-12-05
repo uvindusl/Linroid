@@ -463,4 +463,86 @@ class LanLink (
         sslSocket = null
         writer = null
     }
+
+    /** Attaches an already-upgraded incoming TLS socket (used when Linux connects to phone). */
+    fun attachIncoming(scope: CoroutineScope, tlsSocket: SSLSocket) {
+        sslSocket = tlsSocket
+        writer = BufferedWriter(OutputStreamWriter(tlsSocket.getOutputStream(), Charsets.UTF_8))
+        startReader(scope, tlsSocket)
+    }
+
+    companion object {
+        /**
+         * Completes the KDE Connect handshake for an incoming TCP connection from Linux:
+         * reads Linux's identity packet, upgrades to TLS (phone acts as TLS client), and returns a live LanLink.
+         */
+        suspend fun acceptIncoming(
+            context: Context,
+            plainSocket: Socket,
+            scope: CoroutineScope,
+            expectedPeerCertProvider: (String) -> ByteArray?,
+            onPeerCert: (String, ByteArray) -> Unit,
+            onPacketReceived: (String, String, NetworkPacket) -> Unit,
+            onDisconnected: (String) -> Unit
+        ): Pair<String, LanLink>? = withContext(Dispatchers.IO) {
+            try {
+                // Read identity line byte-by-byte without BufferedReader so TLS bytes aren't buffered ahead
+                val identityLine = readLineUnbuffered(plainSocket.getInputStream()) ?: return@withContext null
+                val identityPacket = NetworkPacket.fromJson(identityLine) ?: return@withContext null
+                if (identityPacket.type != NetworkPacket.TYPE_IDENTITY) return@withContext null
+
+                val deviceId = identityPacket.body.optString("deviceId", "")
+                val deviceName = identityPacket.body.optString("deviceName", "Linux")
+                val ip = plainSocket.inetAddress?.hostAddress ?: return@withContext null
+                if (deviceId.isBlank()) return@withContext null
+
+                val expectedCert = expectedPeerCertProvider(deviceId)
+                val sslContext = CertificationManager.createSslContext(
+                    context = context,
+                    expectedPeerCert = expectedCert,
+                    onPeerCert = { cert -> onPeerCert(deviceId, cert) }
+                )
+
+                val tlsSocket = (sslContext.socketFactory.createSocket(
+                    plainSocket,
+                    ip,
+                    plainSocket.port,
+                    true
+                ) as SSLSocket).apply {
+                    useClientMode = true
+                    startHandshake()
+                }
+
+                val link = LanLink(
+                    context = context,
+                    deviceId = deviceId,
+                    ipAddress = ip,
+                    expectedPeerCert = expectedCert,
+                    onPeerCert = { cert -> onPeerCert(deviceId, cert) },
+                    onPacketReceived = { packet -> onPacketReceived(deviceId, deviceName, packet) },
+                    onDisconnected = { onDisconnected(deviceId) }
+                )
+                link.attachIncoming(scope, tlsSocket)
+                deviceId to link
+            } catch (e: Exception) {
+                Log.e("LanLink", "Accept incoming failed: ${e.message}")
+                try {
+                    plainSocket.close()
+                } catch (_: Exception) {
+                }
+                null
+            }
+        }
+
+        private fun readLineUnbuffered(input: java.io.InputStream): String? {
+            val bytes = java.io.ByteArrayOutputStream()
+            while (true) {
+                val b = input.read()
+                if (b == -1) return if (bytes.size() == 0) null else bytes.toString(Charsets.UTF_8.name())
+                if (b == '\n'.code) break
+                bytes.write(b)
+            }
+            return bytes.toString(Charsets.UTF_8.name())
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.uvindu.linroid
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -23,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.uvindu.linroid.ui.components.sheets.FindPhoneSheet
+import com.uvindu.linroid.ui.components.sheets.ReceivedFileSheet
 import com.uvindu.linroid.ui.features.ConnectionUI
 import com.uvindu.linroid.ui.features.HomeUi
 import com.uvindu.linroid.ui.features.PermissionsUi
@@ -37,11 +40,26 @@ private enum class OnboardingStep {
 }
 
 class MainActivity : ComponentActivity() {
+    private val latestIntent = mutableStateOf<Intent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        latestIntent.value = intent
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) latestIntent.value = intent
         enableEdgeToEdge()
         setContent {
             val viewModel: LinroidViewModel = viewModel()
+            val pendingIntent = latestIntent.value
+            androidx.compose.runtime.LaunchedEffect(pendingIntent) {
+                if (pendingIntent != null) {
+                    viewModel.handleNotificationIntent(pendingIntent)
+                    latestIntent.value = null
+                }
+            }
             val dynamicColor by viewModel.dynamicColorEnabled.collectAsState()
             LinroidTheme(dynamicColor = dynamicColor) {
                 val isDbLoaded by viewModel.isDatabaseLoaded.collectAsState()
@@ -50,6 +68,8 @@ class MainActivity : ComponentActivity() {
                 val remoteClipboard by viewModel.remoteClipboard.collectAsState()
                 val mprisState by viewModel.mprisState.collectAsState()
                 val runCommands by viewModel.runCommands.collectAsState()
+                val ringingFrom by viewModel.ringingFromDevice.collectAsState()
+                val receivedFile by viewModel.receivedFile.collectAsState()
                 var step by remember { mutableStateOf(OnboardingStep.WELCOME) }
 
                 when {
@@ -137,6 +157,20 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+
+                ringingFrom?.let { deviceName ->
+                    FindPhoneSheet(
+                        deviceName = deviceName,
+                        onFound = { viewModel.stopRinging() }
+                    )
+                }
+
+                receivedFile?.let { file ->
+                    ReceivedFileSheet(
+                        file = file,
+                        onDismiss = { viewModel.clearReceivedFile() }
+                    )
                 }
             }
         }

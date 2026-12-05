@@ -14,10 +14,13 @@ import com.uvindu.linroid.media.MediaNotificationManager
 import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DistroTypes
 import com.uvindu.linroid.model.MprisState
+import com.uvindu.linroid.model.ReceivedFile
 import com.uvindu.linroid.model.RunCommand
 import com.uvindu.linroid.network.DeviceIdentity
+import com.uvindu.linroid.network.IncomingHandler
 import com.uvindu.linroid.network.LanDiscovery
 import com.uvindu.linroid.network.LanLink
+import com.uvindu.linroid.network.LanServer
 import com.uvindu.linroid.network.NetworkPacket
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +33,20 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     private val peerCerts = mutableMapOf<String, ByteArray>()
     private val links = mutableMapOf<String, LanLink>()
     private val discovery = LanDiscovery(application)
+    private val incomingHandler = IncomingHandler(application)
+    private val lanServer = LanServer(
+        context = application,
+        expectedPeerCertProvider = { deviceId -> getSavedCert(deviceId) },
+        onPeerCert = { deviceId, cert -> peerCerts[deviceId] = cert },
+        onLinkAccepted = { deviceId, link ->
+            links[deviceId]?.close()
+            links[deviceId] = link
+        },
+        onPacketReceived = { deviceId, deviceName, packet ->
+            handlePacket(deviceId, deviceName, packet)
+        },
+        onDisconnected = { deviceId -> links.remove(deviceId) }
+    )
 
     private val _isDatabaseLoaded = MutableStateFlow(false)
     val isDatabaseLoaded: StateFlow<Boolean> = _isDatabaseLoaded.asStateFlow()
@@ -55,6 +72,12 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     private val _dynamicColorEnabled = MutableStateFlow(prefs.getBoolean("dynamic_color", true))
     val dynamicColorEnabled: StateFlow<Boolean> = _dynamicColorEnabled.asStateFlow()
 
+    private val _ringingFromDevice = MutableStateFlow<String?>(null)
+    val ringingFromDevice: StateFlow<String?> = _ringingFromDevice.asStateFlow()
+
+    private val _receivedFile = MutableStateFlow<ReceivedFile?>(null)
+    val receivedFile: StateFlow<ReceivedFile?> = _receivedFile.asStateFlow()
+
     val phoneName: String = DeviceIdentity.getDeviceName(application)
     val phoneId: String = DeviceIdentity.getDeviceId(application)
 
@@ -64,6 +87,7 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
+        lanServer.start(viewModelScope)
         discovery.start(viewModelScope)
         discovery.broadcastIdentity(viewModelScope)
 
@@ -125,6 +149,32 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearStatus() {
         _statusMessage.value = null
+    }
+
+    fun stopRinging() {
+        incomingHandler.stopRinging()
+        _ringingFromDevice.value = null
+    }
+
+    fun clearReceivedFile() {
+        _receivedFile.value = null
+    }
+
+    fun handleNotificationIntent(intent: android.content.Intent?) {
+        val action = intent?.getStringExtra(IncomingHandler.EXTRA_ACTION) ?: return
+        intent.removeExtra(IncomingHandler.EXTRA_ACTION)
+        when (action) {
+            IncomingHandler.ACTION_FIND_PHONE -> {
+                val name = intent.getStringExtra(IncomingHandler.EXTRA_DEVICE_NAME) ?: "Linux"
+                _ringingFromDevice.value = name
+            }
+            IncomingHandler.ACTION_OPEN_FILE -> {
+                val name = intent.getStringExtra(IncomingHandler.EXTRA_FILE_NAME) ?: return
+                val uriStr = intent.getStringExtra(IncomingHandler.EXTRA_FILE_URI) ?: return
+                val mime = intent.getStringExtra(IncomingHandler.EXTRA_FILE_MIME) ?: "*/*"
+                _receivedFile.value = ReceivedFile(name = name, uri = Uri.parse(uriStr), mimeType = mime)
+            }
+        }
     }
 
     fun savePairedDevice(device: Device, distro: DistroTypes = DistroTypes.Omarchy) {
@@ -347,7 +397,29 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
             }
             NetworkPacket.TYPE_PING -> {
                 val msg = packet.body.optString("message", "Ping!")
+                incomingHandler.showPingNotification(deviceName, msg)
                 _statusMessage.value = "$deviceName: $msg"
+            }
+            NetworkPacket.TYPE_FINDMYPHONE_REQUEST -> {
+                val started = incomingHandler.startRinging(deviceName)
+                _ringingFromDevice.value = if (started) deviceName else null
+            }
+            NetworkPacket.TYPE_SHARE_REQUEST -> {
+                val link = links[deviceId]
+                if (packet.body.has("filename") && link != null) {
+                    viewModelScope.launch {
+                        val received = incomingHandler.receiveIncomingFile(deviceName, packet, link)
+                        if (received != null) {
+                            _receivedFile.value = received
+                        } else {
+                            _statusMessage.value = "Failed to receive file from $deviceName"
+                        }
+                    }
+                } else {
+                    incomingHandler.handleIncomingShare(deviceName, packet)?.let {
+                        _statusMessage.value = it
+                    }
+                }
             }
             NetworkPacket.TYPE_BATTERY -> {
                 val charge = packet.body.optInt("currentCharge", -1)
@@ -375,6 +447,7 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
                 val content = packet.body.optString("content", "")
                 if (content.isNotEmpty()) {
                     _remoteClipboard.value = content
+                    incomingHandler.copyToClipboard(content)
                 }
             }
             NetworkPacket.TYPE_RUNCOMMAND -> {
@@ -534,6 +607,7 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         super.onCleared()
         mediaNotification.release()
+        lanServer.stop()
         discovery.stop()
         links.values.forEach { it.close() }
         links.clear()

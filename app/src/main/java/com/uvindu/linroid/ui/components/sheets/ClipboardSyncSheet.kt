@@ -60,6 +60,8 @@ fun ClipboardSyncSheet(
                     val clip = clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
                     if (!clip.isNullOrBlank()) {
                         onSendClipboard(clip)
+                    } else {
+                        inputText = "Phone clipboard is empty"
                     }
                 },
                 shape = RoundedCornerShape(24.dp),
