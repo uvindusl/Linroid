@@ -13,17 +13,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.uvindu.linroid.ui.features.ConnectionUI
 import com.uvindu.linroid.ui.features.PermissionsUi
 import com.uvindu.linroid.ui.features.WelcomeUi
 import com.uvindu.linroid.ui.theme.LinroidTheme
+import com.uvindu.linroid.ui.viewModel.LinroidViewModel
 
 private enum class OnboardingStep {
     WELCOME,
-    PERMISSIONS
+    PERMISSIONS,
+    CONNECTION
 }
 
 class MainActivity : ComponentActivity() {
@@ -32,10 +37,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LinroidTheme {
+                val viewModel: LinroidViewModel = viewModel()
+                val devices by viewModel.devices.collectAsState()
                 var step by remember { mutableStateOf(OnboardingStep.WELCOME) }
 
                 BackHandler(enabled = step != OnboardingStep.WELCOME) {
-                    step = OnboardingStep.WELCOME
+                    step = when (step) {
+                        OnboardingStep.CONNECTION -> OnboardingStep.PERMISSIONS
+                        OnboardingStep.PERMISSIONS -> OnboardingStep.WELCOME
+                        OnboardingStep.WELCOME -> OnboardingStep.WELCOME
+                    }
                 }
 
                 // Material 3 shared-axis horizontal transition between onboarding steps
@@ -63,7 +74,13 @@ class MainActivity : ComponentActivity() {
                             onGetStarted = { step = OnboardingStep.PERMISSIONS }
                         )
                         OnboardingStep.PERMISSIONS -> PermissionsUi(
-                            onContinue = { /* Next: Connect Laptop screen */ }
+                            onContinue = { step = OnboardingStep.CONNECTION }
+                        )
+                        OnboardingStep.CONNECTION -> ConnectionUI(
+                            devices = devices,
+                            onRefresh = { viewModel.refresh() },
+                            onPairDevice = { viewModel.pairDevice(it) },
+                            onContinue = { /* Next: Distro setup screen */ }
                         )
                     }
                 }
