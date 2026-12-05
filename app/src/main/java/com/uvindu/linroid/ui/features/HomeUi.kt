@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DeviceType
 import com.uvindu.linroid.model.DistroTypes
+import com.uvindu.linroid.ui.components.BottomBar
 import com.uvindu.linroid.ui.components.DistroAsciiArt
 import com.uvindu.linroid.ui.components.core.LinroidPill
 import com.uvindu.linroid.ui.theme.LinroidTheme
@@ -47,6 +48,13 @@ fun HomeUi(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Linroid") },
+            )
+        },
+
+        bottomBar = {
+            BottomBar(
+                selectedTab = 0,
+                onTabSelected = {}
             )
         }
     ) { innerPadding ->

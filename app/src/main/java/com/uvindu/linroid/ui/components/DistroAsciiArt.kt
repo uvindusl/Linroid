@@ -38,7 +38,7 @@ private val BRAILLE_DOTS = arrayOf(
 fun DistroAsciiArt(
     distro: DistroTypes?,
     modifier: Modifier = Modifier,
-    logoSize: Dp = 300.dp
+    logoSize: Dp = 250.dp
 ) {
     val target = distro ?: DistroTypes.Omarchy
     val accent = Color(target.accentHex)
