@@ -1,8 +1,13 @@
 package com.uvindu.linroid.ui.features
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +21,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +46,8 @@ fun HomeUi(
     onRefresh: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entrance.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
@@ -47,75 +57,113 @@ fun HomeUi(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Linroid") },
+                title = {
+                    Text(
+                        when (selectedTab) {
+                            1 -> "Quick Actions"
+                            2 -> "Settings"
+                            else -> "Linroid"
+                        }
+                    )
+                },
             )
         },
-
         bottomBar = {
             BottomBar(
-                selectedTab = 0,
-                onTabSelected = {}
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it }
             )
         }
     ) { innerPadding ->
-        Column(
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp)
-                .offset { IntOffset(0, ((1f - entrance.value) * 24).toInt()) }
-                .graphicsLayer { alpha = entrance.value },
-        ) {
+                .padding(innerPadding),
+            label = "home_tab_transition"
+        ) { tab ->
+            when (tab) {
+                0 -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                        .offset { IntOffset(0, ((1f - entrance.value) * 24).toInt()) }
+                        .graphicsLayer { alpha = entrance.value },
+                ) {
+                    DistroAsciiArt(
+                        distro = device.linuxDistro ?: DistroTypes.Omarchy,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
 
-            DistroAsciiArt(
-                distro = device.linuxDistro ?: DistroTypes.Omarchy,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+                    Spacer(modifier = Modifier.height(20.dp))
 
-            Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = device.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
 
-            Text(
-                text = device.name,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+                    Spacer(modifier = Modifier.height(5.dp))
 
-            Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = (device.linuxDistro ?: DistroTypes.Omarchy).name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
 
-            Text(
-                text = (device.linuxDistro ?: DistroTypes.Omarchy).name,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+                    Spacer(modifier = Modifier.height(5.dp))
 
-            Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = "${
+                            device.deviceType.name.lowercase().replaceFirstChar { it.uppercase() }
+                        } • ${device.ipAddress}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
 
-            Text(
-                text = "${
-                    device.deviceType.name.lowercase().replaceFirstChar { it.uppercase() }
-                } • ${device.ipAddress}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+                    Spacer(modifier = Modifier.height(10.dp))
 
-            Spacer(modifier = Modifier.height(10.dp))
+                    LinroidPill(
+                        text = if (device.isReachable) "Connected" else "Offline",
+                        containerColor = if (device.isReachable) {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        contentColor = if (device.isReachable) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                }
 
-            LinroidPill(
-                text = if (device.isReachable) "Connected" else "Offline",
-                containerColor = if (device.isReachable) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                contentColor = if (device.isReachable) {
-                    MaterialTheme.colorScheme.onTertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+                1 -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Quick Actions coming next",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                else -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Settings coming next",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
