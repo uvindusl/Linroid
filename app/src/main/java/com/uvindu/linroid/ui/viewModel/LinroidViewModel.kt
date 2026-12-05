@@ -2,6 +2,7 @@ package com.uvindu.linroid.ui.viewModel
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -179,6 +180,19 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
                 if (isUrl) "URL opened on ${device.name}" else "Text sent to ${device.name}"
             } else {
                 "Failed to share"
+            }
+        }
+    }
+
+    fun sendFile(device: Device, uri: Uri) {
+        viewModelScope.launch {
+            val link = getOrConnectLink(device) ?: return@launch
+            _statusMessage.value = "Sending file to ${device.name}…"
+            val ok = link.sendFile(uri)
+            _statusMessage.value = if (ok) {
+                "File sent to ${device.name}!"
+            } else {
+                "Failed to send file"
             }
         }
     }

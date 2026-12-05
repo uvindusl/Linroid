@@ -1,5 +1,6 @@
 package com.uvindu.linroid.ui.features
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -76,6 +77,7 @@ fun HomeUi(
     onPing: () -> Unit = {},
     onSendClipboard: (String) -> Unit = {},
     onSendTextOrUrl: (String) -> Unit = {},
+    onSendFile: (Uri) -> Unit = {},
     onOpenMedia: () -> Unit = {},
     onSelectMprisPlayer: (String) -> Unit = {},
     onMprisAction: (String) -> Unit = {},
@@ -302,6 +304,7 @@ fun HomeUi(
                     onPing = onPing,
                     onSendClipboard = onSendClipboard,
                     onSendTextOrUrl = onSendTextOrUrl,
+                    onSendFile = onSendFile,
                     onOpenMedia = onOpenMedia,
                     onSelectMprisPlayer = onSelectMprisPlayer,
                     onMprisAction = onMprisAction,

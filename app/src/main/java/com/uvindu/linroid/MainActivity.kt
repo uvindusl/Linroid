@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                             onPing = { viewModel.pingDevice(active) },
                             onSendClipboard = { viewModel.sendClipboard(active, it) },
                             onSendTextOrUrl = { viewModel.sendTextOrUrl(active, it) },
+                            onSendFile = { viewModel.sendFile(active, it) },
                             onOpenMedia = { viewModel.loadMprisPlayers(active) },
                             onSelectMprisPlayer = { viewModel.selectMprisPlayer(active, it) },
                             onMprisAction = { viewModel.sendMprisAction(active, it) },

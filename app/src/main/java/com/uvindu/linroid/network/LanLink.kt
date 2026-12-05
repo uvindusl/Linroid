@@ -1,6 +1,8 @@
 package com.uvindu.linroid.network
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 
 class LanLink (
@@ -299,6 +302,76 @@ class LanLink (
         } catch (e: Exception) {
             Log.e("LanLink", "Payload download failed on port $port: ${e.message}")
             null
+        }
+    }
+
+    /** Sends a file from Android [uri] to the Linux PC over a TLS payload server socket. */
+    suspend fun sendFile(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val resolver = context.contentResolver
+            var fileName = "shared_file"
+            var fileSize = -1L
+
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (nameIdx >= 0) fileName = cursor.getString(nameIdx) ?: fileName
+                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) fileSize = cursor.getLong(sizeIdx)
+                    }
+                }
+
+            if (fileSize <= 0L) {
+                fileSize = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+            }
+            if (fileSize < 0L) return@withContext false
+
+            val sslContext = CertificationManager.createSslContext(
+                context = context,
+                expectedPeerCert = expectedPeerCert
+            )
+            val serverSocket = (sslContext.serverSocketFactory.createServerSocket(0) as SSLServerSocket).apply {
+                needClientAuth = true
+                soTimeout = 15000
+            }
+
+            serverSocket.use { server ->
+                val body = JSONObject().apply {
+                    put("filename", fileName)
+                    put("numberOfFiles", 1)
+                    put("totalPayloadSize", fileSize)
+                }
+                val transferInfo = JSONObject().put("port", server.localPort)
+
+                val sent = sendPacket(
+                    NetworkPacket(
+                        type = NetworkPacket.TYPE_SHARE_REQUEST,
+                        body = body,
+                        payloadSize = fileSize,
+                        payloadTransferInfo = transferInfo
+                    )
+                )
+                if (!sent) return@withContext false
+
+                val client = server.accept() as SSLSocket
+                client.use { tls ->
+                    resolver.openInputStream(uri)?.use { input ->
+                        val out = tls.outputStream
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            out.write(buf, 0, read)
+                        }
+                        out.flush()
+                    } ?: return@withContext false
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.e("LanLink", "Send file failed: ${e.message}")
+            false
         }
     }
 

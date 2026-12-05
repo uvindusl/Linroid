@@ -1,5 +1,6 @@
 package com.uvindu.linroid.ui.features
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.uvindu.linroid.model.MprisState
 import com.uvindu.linroid.ui.components.ClipboardSyncSheet
 import com.uvindu.linroid.ui.components.MediaControlSheet
+import com.uvindu.linroid.ui.components.ShareFilesSheet
 import com.uvindu.linroid.ui.components.GroupedListItem
 import com.uvindu.linroid.ui.theme.LinroidTheme
 
@@ -95,6 +97,7 @@ fun QuickActionUi(
     onPing: () -> Unit = {},
     onSendClipboard: (String) -> Unit = {},
     onSendTextOrUrl: (String) -> Unit = {},
+    onSendFile: (Uri) -> Unit = {},
     onOpenMedia: () -> Unit = {},
     onSelectMprisPlayer: (String) -> Unit = {},
     onMprisAction: (String) -> Unit = {},
@@ -102,6 +105,7 @@ fun QuickActionUi(
     onFeatureClick: (String) -> Unit = {}
 ) {
     var showClipboardSheet by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
     var showMediaSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -122,6 +126,7 @@ fun QuickActionUi(
                     when (item.id) {
                         "ping" -> onPing()
                         "clipboard" -> showClipboardSheet = true
+                        "share" -> showShareSheet = true
                         "media" -> {
                             onOpenMedia()
                             showMediaSheet = true
@@ -144,6 +149,20 @@ fun QuickActionUi(
             onSendTextOrUrl = {
                 onSendTextOrUrl(it)
                 showClipboardSheet = false
+            }
+        )
+    }
+
+    if (showShareSheet) {
+        ShareFilesSheet(
+            onDismiss = { showShareSheet = false },
+            onPickFile = { uri ->
+                onSendFile(uri)
+                showShareSheet = false
+            },
+            onSendUrl = { url ->
+                onSendTextOrUrl(url)
+                showShareSheet = false
             }
         )
     }
