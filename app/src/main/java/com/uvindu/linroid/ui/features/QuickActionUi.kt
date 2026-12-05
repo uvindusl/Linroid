@@ -24,11 +24,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.uvindu.linroid.model.MprisState
+import com.uvindu.linroid.model.RunCommand
+import com.uvindu.linroid.ui.components.GroupedListItem
 import com.uvindu.linroid.ui.components.sheets.ClipboardSyncSheet
 import com.uvindu.linroid.ui.components.sheets.MediaControlSheet
 import com.uvindu.linroid.ui.components.sheets.RemoteInputSheet
+import com.uvindu.linroid.ui.components.sheets.RunCommandsSheet
 import com.uvindu.linroid.ui.components.sheets.ShareFilesSheet
-import com.uvindu.linroid.ui.components.GroupedListItem
 import com.uvindu.linroid.ui.theme.LinroidTheme
 
 private data class QuickActionEntry(
@@ -95,6 +97,7 @@ private val quickActions = listOf(
 fun QuickActionUi(
     remoteClipboard: String? = null,
     mprisState: MprisState = MprisState(),
+    runCommands: List<RunCommand> = emptyList(),
     onPing: () -> Unit = {},
     onSendClipboard: (String) -> Unit = {},
     onSendTextOrUrl: (String) -> Unit = {},
@@ -108,12 +111,15 @@ fun QuickActionUi(
     onSelectMprisPlayer: (String) -> Unit = {},
     onMprisAction: (String) -> Unit = {},
     onMprisVolumeChange: (Int) -> Unit = {},
+    onOpenCommands: () -> Unit = {},
+    onRunCommand: (RunCommand) -> Unit = {},
     onFeatureClick: (String) -> Unit = {}
 ) {
     var showClipboardSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
     var showRemoteSheet by remember { mutableStateOf(false) }
     var showMediaSheet by remember { mutableStateOf(false) }
+    var showCommandsSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -138,6 +144,10 @@ fun QuickActionUi(
                         "media" -> {
                             onOpenMedia()
                             showMediaSheet = true
+                        }
+                        "commands" -> {
+                            onOpenCommands()
+                            showCommandsSheet = true
                         }
                         else -> onFeatureClick(item.title)
                     }
@@ -194,6 +204,15 @@ fun QuickActionUi(
             onSelectPlayer = onSelectMprisPlayer,
             onAction = onMprisAction,
             onVolumeChange = onMprisVolumeChange
+        )
+    }
+
+    if (showCommandsSheet) {
+        RunCommandsSheet(
+            commands = runCommands,
+            onDismiss = { showCommandsSheet = false },
+            onRefresh = onOpenCommands,
+            onRunCommand = onRunCommand
         )
     }
 }

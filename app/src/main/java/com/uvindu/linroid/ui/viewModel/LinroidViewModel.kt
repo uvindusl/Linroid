@@ -14,6 +14,7 @@ import com.uvindu.linroid.media.MediaNotificationManager
 import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DistroTypes
 import com.uvindu.linroid.model.MprisState
+import com.uvindu.linroid.model.RunCommand
 import com.uvindu.linroid.network.LanDiscovery
 import com.uvindu.linroid.network.LanLink
 import com.uvindu.linroid.network.NetworkPacket
@@ -46,6 +47,9 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
 
     private val _mprisState = MutableStateFlow(MprisState())
     val mprisState: StateFlow<MprisState> = _mprisState.asStateFlow()
+
+    private val _runCommands = MutableStateFlow<List<RunCommand>>(emptyList())
+    val runCommands: StateFlow<List<RunCommand>> = _runCommands.asStateFlow()
 
     private val mediaNotification = MediaNotificationManager(application) { action ->
         val active = _savedDevice.value ?: _devices.value.firstOrNull { it.isPaired } ?: return@MediaNotificationManager
@@ -228,6 +232,23 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun loadRunCommands(device: Device) {
+        viewModelScope.launch {
+            getOrConnectLink(device)?.requestRunCommands()
+        }
+    }
+
+    fun executeRunCommand(device: Device, command: RunCommand) {
+        viewModelScope.launch {
+            val ok = getOrConnectLink(device)?.executeRunCommand(command.key) == true
+            _statusMessage.value = if (ok) {
+                "Ran \"${command.name}\" on ${device.name}"
+            } else {
+                "Failed to run command"
+            }
+        }
+    }
+
     fun loadMprisPlayers(device: Device) {
         viewModelScope.launch {
             getOrConnectLink(device)?.apply {
@@ -334,6 +355,30 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
                 val content = packet.body.optString("content", "")
                 if (content.isNotEmpty()) {
                     _remoteClipboard.value = content
+                }
+            }
+            NetworkPacket.TYPE_RUNCOMMAND -> {
+                val raw = packet.body.optString("commandList", "")
+                if (raw.isNotBlank()) {
+                    try {
+                        val json = org.json.JSONObject(raw)
+                        val parsed = buildList {
+                            val keys = json.keys()
+                            while (keys.hasNext()) {
+                                val key = keys.next()
+                                val item = json.optJSONObject(key) ?: continue
+                                add(
+                                    RunCommand(
+                                        key = key,
+                                        name = item.optString("name", key),
+                                        command = item.optString("command", "")
+                                    )
+                                )
+                            }
+                        }.sortedBy { it.name.lowercase() }
+                        _runCommands.value = parsed
+                    } catch (_: Exception) {
+                    }
                 }
             }
             NetworkPacket.TYPE_MPRIS -> {

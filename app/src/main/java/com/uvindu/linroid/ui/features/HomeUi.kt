@@ -61,6 +61,7 @@ import com.uvindu.linroid.model.Device
 import com.uvindu.linroid.model.DeviceType
 import com.uvindu.linroid.model.DistroTypes
 import com.uvindu.linroid.model.MprisState
+import com.uvindu.linroid.model.RunCommand
 import com.uvindu.linroid.ui.components.BottomBar
 import com.uvindu.linroid.ui.components.DistroAsciiArt
 import com.uvindu.linroid.ui.components.core.LinroidPill
@@ -73,6 +74,7 @@ fun HomeUi(
     device: Device,
     remoteClipboard: String? = null,
     mprisState: MprisState = MprisState(),
+    runCommands: List<RunCommand> = emptyList(),
     onRefresh: () -> Unit = {},
     onPing: () -> Unit = {},
     onSendClipboard: (String) -> Unit = {},
@@ -87,6 +89,8 @@ fun HomeUi(
     onSelectMprisPlayer: (String) -> Unit = {},
     onMprisAction: (String) -> Unit = {},
     onMprisVolumeChange: (Int) -> Unit = {},
+    onOpenCommands: () -> Unit = {},
+    onRunCommand: (RunCommand) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -306,6 +310,7 @@ fun HomeUi(
                 1 -> QuickActionUi(
                     remoteClipboard = remoteClipboard,
                     mprisState = mprisState,
+                    runCommands = runCommands,
                     onPing = onPing,
                     onSendClipboard = onSendClipboard,
                     onSendTextOrUrl = onSendTextOrUrl,
@@ -318,7 +323,9 @@ fun HomeUi(
                     onOpenMedia = onOpenMedia,
                     onSelectMprisPlayer = onSelectMprisPlayer,
                     onMprisAction = onMprisAction,
-                    onMprisVolumeChange = onMprisVolumeChange
+                    onMprisVolumeChange = onMprisVolumeChange,
+                    onOpenCommands = onOpenCommands,
+                    onRunCommand = onRunCommand
                 )
 
                 else -> Box(

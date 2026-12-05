@@ -432,6 +432,26 @@ class LanLink (
         )
     }
 
+    /** Requests the list of configured shell commands from the Linux PC. */
+    suspend fun requestRunCommands(): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_RUNCOMMAND_REQUEST,
+                body = JSONObject().put("requestCommandList", true)
+            )
+        )
+    }
+
+    /** Executes the remote Linux shell command identified by [key]. */
+    suspend fun executeRunCommand(key: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_RUNCOMMAND_REQUEST,
+                body = JSONObject().put("key", key)
+            )
+        )
+    }
+
     /** Closes the TLS socket and cancels the background reader job. */
     fun close() {
         readerJob?.cancel()

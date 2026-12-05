@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 val devices by viewModel.devices.collectAsState()
                 val remoteClipboard by viewModel.remoteClipboard.collectAsState()
                 val mprisState by viewModel.mprisState.collectAsState()
+                val runCommands by viewModel.runCommands.collectAsState()
                 var step by remember { mutableStateOf(OnboardingStep.WELCOME) }
 
                 when {
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                             device = active,
                             remoteClipboard = remoteClipboard,
                             mprisState = mprisState,
+                            runCommands = runCommands,
                             onRefresh = { viewModel.refresh() },
                             onPing = { viewModel.pingDevice(active) },
                             onSendClipboard = { viewModel.sendClipboard(active, it) },
@@ -74,6 +76,8 @@ class MainActivity : ComponentActivity() {
                             onSelectMprisPlayer = { viewModel.selectMprisPlayer(active, it) },
                             onMprisAction = { viewModel.sendMprisAction(active, it) },
                             onMprisVolumeChange = { viewModel.setMprisVolume(active, it) },
+                            onOpenCommands = { viewModel.loadRunCommands(active) },
+                            onRunCommand = { viewModel.executeRunCommand(active, it) },
                         )
                     }
 
