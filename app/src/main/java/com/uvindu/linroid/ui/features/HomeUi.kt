@@ -69,8 +69,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeUi(
     device: Device,
+    remoteClipboard: String? = null,
     onRefresh: () -> Unit = {},
     onPing: () -> Unit = {},
+    onSendClipboard: (String) -> Unit = {},
+    onSendTextOrUrl: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -288,7 +291,10 @@ fun HomeUi(
                 }
 
                 1 -> QuickActionUi(
-                    onPing = onPing
+                    remoteClipboard = remoteClipboard,
+                    onPing = onPing,
+                    onSendClipboard = onSendClipboard,
+                    onSendTextOrUrl = onSendTextOrUrl
                 )
 
                 else -> Box(

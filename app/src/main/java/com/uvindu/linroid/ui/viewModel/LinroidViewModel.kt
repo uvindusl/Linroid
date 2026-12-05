@@ -38,6 +38,9 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    private val _remoteClipboard = MutableStateFlow<String?>(null)
+    val remoteClipboard: StateFlow<String?> = _remoteClipboard.asStateFlow()
+
     init {
         discovery.start(viewModelScope)
         discovery.broadcastIdentity(viewModelScope)
@@ -142,6 +145,34 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun sendClipboard(device: Device, content: String) {
+        if (content.isBlank()) return
+        viewModelScope.launch {
+            val link = getOrConnectLink(device) ?: return@launch
+            if (link.sendClipboard(content)) {
+                _statusMessage.value = "Clipboard sent to ${device.name}"
+            } else {
+                _statusMessage.value = "Failed to send clipboard"
+            }
+        }
+    }
+
+    fun sendTextOrUrl(device: Device, input: String) {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val link = getOrConnectLink(device) ?: return@launch
+            val isUrl = trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            val ok = if (isUrl) link.sendUrl(trimmed) else link.sendText(trimmed)
+            _statusMessage.value = if (ok) {
+                if (isUrl) "URL opened on ${device.name}" else "Text sent to ${device.name}"
+            } else {
+                "Failed to share"
+            }
+        }
+    }
+
     private suspend fun getOrConnectLink(device: Device): LanLink? {
         val existing = links[device.id]
         if (existing != null && existing.isConnected) return existing
@@ -200,6 +231,13 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
                             )
                         }
                     }
+                }
+            }
+            NetworkPacket.TYPE_CLIPBOARD,
+            NetworkPacket.TYPE_CLIPBOARD_CONNECT -> {
+                val content = packet.body.optString("content", "")
+                if (content.isNotEmpty()) {
+                    _remoteClipboard.value = content
                 }
             }
         }

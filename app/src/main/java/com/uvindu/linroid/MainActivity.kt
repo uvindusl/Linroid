@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
                 val isDbLoaded by viewModel.isDatabaseLoaded.collectAsState()
                 val savedDevice by viewModel.savedDevice.collectAsState()
                 val devices by viewModel.devices.collectAsState()
+                val remoteClipboard by viewModel.remoteClipboard.collectAsState()
                 var step by remember { mutableStateOf(OnboardingStep.WELCOME) }
 
                 when {
@@ -56,8 +57,11 @@ class MainActivity : ComponentActivity() {
                         val active = savedDevice!!
                         HomeUi(
                             device = active,
+                            remoteClipboard = remoteClipboard,
                             onRefresh = { viewModel.refresh() },
                             onPing = { viewModel.pingDevice(active) },
+                            onSendClipboard = { viewModel.sendClipboard(active, it) },
+                            onSendTextOrUrl = { viewModel.sendTextOrUrl(active, it) },
                         )
                     }
 

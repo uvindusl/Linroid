@@ -161,6 +161,36 @@ class LanLink (
         )
     }
 
+    /** Sends clipboard text to the Linux PC. */
+    suspend fun sendClipboard(content: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_CLIPBOARD,
+                body = JSONObject().put("content", content)
+            )
+        )
+    }
+
+    /** Shares a URL to open in the Linux PC's browser. */
+    suspend fun sendUrl(url: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_SHARE_REQUEST,
+                body = JSONObject().put("url", url)
+            )
+        )
+    }
+
+    /** Shares plain text to the Linux PC. */
+    suspend fun sendText(text: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_SHARE_REQUEST,
+                body = JSONObject().put("text", text)
+            )
+        )
+    }
+
     /** Closes the TLS socket and cancels the background reader job. */
     fun close() {
         readerJob?.cancel()
