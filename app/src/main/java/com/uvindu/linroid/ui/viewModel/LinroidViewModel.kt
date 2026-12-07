@@ -27,6 +27,7 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     val dynamicColorEnabled: StateFlow<Boolean> = manager.dynamicColorEnabled
     val ringingFromDevice: StateFlow<String?> = manager.ringingFromDevice
     val receivedFile: StateFlow<ReceivedFile?> = manager.receivedFile
+    val tailscaleIp: StateFlow<String?> = manager.tailscaleIp
 
     val phoneName: String = manager.phoneName
     val phoneId: String = manager.phoneId
@@ -47,6 +48,8 @@ class LinroidViewModel(application: Application) : AndroidViewModel(application)
     fun savePairedDevice(device: Device, distro: DistroTypes = DistroTypes.Omarchy) =
         manager.savePairedDevice(device, distro)
     fun setDynamicColor(enabled: Boolean) = manager.setDynamicColor(enabled)
+    fun setTailscaleIp(ip: String) = manager.setTailscaleIp(ip)
+    fun probeManualIp(ip: String) = manager.probeManualIp(ip)
     fun updateSavedDistro(distro: DistroTypes) = manager.updateSavedDistro(distro)
     fun pairDevice(device: Device) = manager.pairDevice(device)
     fun unpairDevice(device: Device) = manager.unpairDevice(device)

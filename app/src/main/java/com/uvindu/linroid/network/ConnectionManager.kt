@@ -68,6 +68,9 @@ class ConnectionManager private constructor(private val context: Context) {
     private val _receivedFile = MutableStateFlow<ReceivedFile?>(null)
     val receivedFile: StateFlow<ReceivedFile?> = _receivedFile.asStateFlow()
 
+    private val _tailscaleIp = MutableStateFlow(prefs.getString("tailscale_ip", null))
+    val tailscaleIp: StateFlow<String?> = _tailscaleIp.asStateFlow()
+
     val phoneName: String = DeviceIdentity.getDeviceName(context)
     val phoneId: String = DeviceIdentity.getDeviceId(context)
 
@@ -84,11 +87,23 @@ class ConnectionManager private constructor(private val context: Context) {
         onLinkAccepted = { deviceId, link ->
             links[deviceId]?.close()
             links[deviceId] = link
+            _savedDevice.value?.let { saved ->
+                if (saved.id == deviceId && !saved.isReachable) {
+                    _savedDevice.value = saved.copy(isReachable = true)
+                }
+            }
         },
         onPacketReceived = { deviceId, deviceName, packet ->
             handlePacket(deviceId, deviceName, packet)
         },
-        onDisconnected = { deviceId -> links.remove(deviceId) }
+        onDisconnected = { deviceId ->
+            links.remove(deviceId)
+            _savedDevice.value?.let { saved ->
+                if (saved.id == deviceId && _devices.value.none { it.id == deviceId }) {
+                    _savedDevice.value = saved.copy(isReachable = false)
+                }
+            }
+        }
     )
 
     fun start() {
@@ -98,13 +113,15 @@ class ConnectionManager private constructor(private val context: Context) {
         lanServer.start(scope)
         discovery.start(scope)
         discovery.broadcastIdentity(scope)
+        _tailscaleIp.value?.let { discovery.probeHost(it, scope) }
 
         scope.launch {
             deviceDao.getDeviceDetails().collect { entity ->
                 val currentSaved = _savedDevice.value
                 val discovered = _devices.value.find { it.id == entity?.id }
                 _savedDevice.value = entity?.toModel()?.copy(
-                    isReachable = discovered?.isReachable ?: false,
+                    isReachable = (discovered?.isReachable == true) ||
+                        (entity.id in links && links[entity.id]?.isConnected == true),
                     batteryLevel = discovered?.batteryLevel ?: currentSaved?.batteryLevel,
                     isCharging = discovered?.isCharging ?: (currentSaved?.isCharging ?: false)
                 )
@@ -127,7 +144,8 @@ class ConnectionManager private constructor(private val context: Context) {
                 _savedDevice.value?.let { saved ->
                     val online = deviceMap[saved.id]
                     val wasReachable = saved.isReachable
-                    val nowReachable = online != null
+                    val hasActiveLink = links[saved.id]?.isConnected == true
+                    val nowReachable = (online != null) || hasActiveLink
                     _savedDevice.value = saved.copy(
                         ipAddress = online?.ipAddress ?: saved.ipAddress,
                         isReachable = nowReachable
@@ -142,6 +160,7 @@ class ConnectionManager private constructor(private val context: Context) {
 
     fun refresh() {
         discovery.broadcastIdentity(scope)
+        _tailscaleIp.value?.let { discovery.probeHost(it, scope) }
         scope.launch {
             val target = _savedDevice.value
             if (target != null) {
@@ -152,6 +171,25 @@ class ConnectionManager private constructor(private val context: Context) {
                 }
             }
         }
+    }
+
+    fun setTailscaleIp(ip: String) {
+        val clean = ip.trim()
+        prefs.edit {
+            if (clean.isEmpty()) remove("tailscale_ip") else putString("tailscale_ip", clean)
+        }
+        _tailscaleIp.value = clean.ifEmpty { null }
+        if (clean.isNotEmpty()) {
+            discovery.probeHost(clean, scope)
+            _statusMessage.value = "Probing $clean over Tailscale…"
+        }
+    }
+
+    fun probeManualIp(ip: String) {
+        val clean = ip.trim()
+        if (clean.isEmpty()) return
+        discovery.probeHost(clean, scope)
+        _statusMessage.value = "Scanning $clean…"
     }
 
     fun clearStatus() {
@@ -351,24 +389,38 @@ class ConnectionManager private constructor(private val context: Context) {
         val existing = links[device.id]
         if (existing != null && existing.isConnected) return existing
 
-        val link = LanLink(
-            context = context,
-            deviceId = device.id,
-            ipAddress = device.ipAddress,
-            expectedPeerCert = getSavedCert(device.id),
-            onPeerCert = { cert -> peerCerts[device.id] = cert },
-            onPacketReceived = { packet -> handlePacket(device.id, device.name, packet) },
-            onDisconnected = { links.remove(device.id) }
+        val candidates = listOfNotNull(
+            device.ipAddress.takeIf { it.isNotBlank() },
+            _tailscaleIp.value?.takeIf { it.isNotBlank() && it != device.ipAddress }
         )
 
-        val result = link.connect(scope)
-        return if (result.isSuccess) {
-            links[device.id] = link
-            link
-        } else {
-            _statusMessage.value = "Connection failed: ${result.exceptionOrNull()?.message}"
-            null
+        var lastError: Throwable? = null
+        for (host in candidates) {
+            val link = LanLink(
+                context = context,
+                deviceId = device.id,
+                ipAddress = host,
+                expectedPeerCert = getSavedCert(device.id),
+                onPeerCert = { cert -> peerCerts[device.id] = cert },
+                onPacketReceived = { packet -> handlePacket(device.id, device.name, packet) },
+                onDisconnected = { links.remove(device.id) }
+            )
+
+            val result = link.connect(scope)
+            if (result.isSuccess) {
+                links[device.id] = link
+                _savedDevice.value?.let { saved ->
+                    if (saved.id == device.id && !saved.isReachable) {
+                        _savedDevice.value = saved.copy(isReachable = true)
+                    }
+                }
+                return link
+            }
+            lastError = result.exceptionOrNull()
         }
+
+        _statusMessage.value = "Connection failed: ${lastError?.message}"
+        return null
     }
 
     private fun handlePacket(deviceId: String, deviceName: String, packet: NetworkPacket) {

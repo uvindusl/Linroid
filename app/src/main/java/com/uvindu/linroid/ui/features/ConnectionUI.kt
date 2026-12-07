@@ -25,20 +25,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,9 +62,11 @@ import com.uvindu.linroid.ui.theme.LinroidTheme
 fun ConnectionUI(
     devices: List<Device> = emptyList(),
     onRefresh: () -> Unit = {},
+    onProbeIp: (String) -> Unit = {},
     onPairDevice: (Device) -> Unit = {},
     onContinue: (Device) -> Unit = {}
 ) {
+    var showIpDialog by remember { mutableStateOf(false) }
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         entrance.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
@@ -94,8 +102,13 @@ fun ConnectionUI(
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
 
-                    FilledTonalIconButton(onClick = onRefresh) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Scan for devices")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalIconButton(onClick = { showIpDialog = true }) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Add Tailscale or manual IP")
+                        }
+                        FilledTonalIconButton(onClick = onRefresh) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Scan for devices")
+                        }
                     }
                 }
 
@@ -162,6 +175,38 @@ fun ConnectionUI(
                 onClick = { pairedDevice?.let(onContinue) }
             )
         }
+    }
+
+    if (showIpDialog) {
+        var ipInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showIpDialog = false },
+            title = { Text("Connect by IP / Tailscale") },
+            text = {
+                OutlinedTextField(
+                    value = ipInput,
+                    onValueChange = { ipInput = it },
+                    label = { Text("Tailscale or LAN IP") },
+                    placeholder = { Text("100.x.y.z") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onProbeIp(ipInput)
+                        showIpDialog = false
+                    }
+                ) {
+                    Text("Scan IP")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showIpDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

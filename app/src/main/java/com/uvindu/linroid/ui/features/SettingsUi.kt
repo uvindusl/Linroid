@@ -31,6 +31,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -64,14 +65,17 @@ fun SettingsUi(
     device: Device,
     phoneName: String = "Android",
     phoneId: String = "—",
+    tailscaleIp: String? = null,
     dynamicColorEnabled: Boolean = true,
     onDynamicColorChange: (Boolean) -> Unit = {},
+    onTailscaleIpChange: (String) -> Unit = {},
     onDistroChange: (DistroTypes) -> Unit = {},
     onUnpair: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showDistroSheet by remember { mutableStateOf(false) }
+    var showTailscaleDialog by remember { mutableStateOf(false) }
     var showUnpairDialog by remember { mutableStateOf(false) }
     var notificationMirrorEnabled by remember {
         mutableStateOf(
@@ -148,6 +152,18 @@ fun SettingsUi(
         }
         item {
             GroupedListItem(
+                title = "Tailscale IP",
+                subtitle = tailscaleIp?.let { "Fallback: $it" } ?: "Tap to add 100.x.y.z for remote access",
+                icon = Icons.Rounded.Info,
+                badgeColor = Color(0xFFDAE9A6),
+                iconTint = Color(0xFF334400),
+                isFirst = false,
+                isLast = false,
+                onClick = { showTailscaleDialog = true }
+            )
+        }
+        item {
+            GroupedListItem(
                 title = "Unpair & Reset Setup",
                 subtitle = "Disconnect from ${device.name}",
                 icon = Icons.Rounded.Close,
@@ -211,6 +227,38 @@ fun SettingsUi(
                 }
             }
         }
+    }
+
+    if (showTailscaleDialog) {
+        var ipInput by remember { mutableStateOf(tailscaleIp.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { showTailscaleDialog = false },
+            title = { Text("Tailscale IP") },
+            text = {
+                OutlinedTextField(
+                    value = ipInput,
+                    onValueChange = { ipInput = it },
+                    label = { Text("Laptop Tailscale IP") },
+                    placeholder = { Text("100.x.y.z") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onTailscaleIpChange(ipInput)
+                        showTailscaleDialog = false
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTailscaleDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showUnpairDialog) {

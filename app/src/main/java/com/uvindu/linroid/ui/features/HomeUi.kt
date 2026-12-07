@@ -73,6 +73,7 @@ fun HomeUi(
     device: Device,
     phoneName: String = "Android",
     phoneId: String = "—",
+    tailscaleIp: String? = null,
     dynamicColorEnabled: Boolean = true,
     remoteClipboard: String? = null,
     mprisState: MprisState = MprisState(),
@@ -94,6 +95,7 @@ fun HomeUi(
     onOpenCommands: () -> Unit = {},
     onRunCommand: (RunCommand) -> Unit = {},
     onDynamicColorChange: (Boolean) -> Unit = {},
+    onTailscaleIpChange: (String) -> Unit = {},
     onDistroChange: (DistroTypes) -> Unit = {},
     onUnpair: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -338,8 +340,10 @@ fun HomeUi(
                     device = device,
                     phoneName = phoneName,
                     phoneId = phoneId,
+                    tailscaleIp = tailscaleIp,
                     dynamicColorEnabled = dynamicColorEnabled,
                     onDynamicColorChange = onDynamicColorChange,
+                    onTailscaleIpChange = onTailscaleIpChange,
                     onDistroChange = onDistroChange,
                     onUnpair = onUnpair
                 )

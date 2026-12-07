@@ -106,6 +106,23 @@ class LanDiscovery(
         }
     }
 
+    /** Sends a unicast UDP identity packet directly to a known IP (e.g. Tailscale 100.x.y.z). */
+    fun probeHost(ip: String, scope: CoroutineScope) {
+        val cleanIp = ip.trim()
+        if (cleanIp.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val bytes = DeviceIdentity.buildIdentityPacket(context).toJsonLine().toByteArray(Charsets.UTF_8)
+                val target = InetAddress.getByName(cleanIp)
+                DatagramSocket().use { sendSocket ->
+                    sendSocket.send(DatagramPacket(bytes, bytes.size, target, DeviceIdentity.DEFAULT_PORT))
+                }
+            } catch (e: Exception) {
+                Log.e("LanDiscovery", "Unicast probe error ($cleanIp): ${e.message}")
+            }
+        }
+    }
+
     fun stop() {
         listenerJob?.cancel()
         listenerJob = null
