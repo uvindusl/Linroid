@@ -26,7 +26,7 @@ jobs:
 
       - name: Decode signing keystore
         run: |
-          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 --decode > release.jks
+          printf '%s' "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > release.jks
 
       - name: Build signed Release APK
         run: |
