@@ -571,4 +571,32 @@ class ConnectionManager private constructor(private val context: Context) {
             }
         }
     }
+
+    fun mirrorNotification(
+        id: String,
+        appName: String,
+        title: String,
+        text: String,
+        isClearable: Boolean,
+        timeMillis: Long
+    ) {
+        val target = _savedDevice.value ?: _devices.value.firstOrNull { it.isPaired } ?: return
+        scope.launch {
+            getOrConnectLink(target)?.sendNotification(
+                id = id,
+                appName = appName,
+                title = title,
+                text = text,
+                isClearable = isClearable,
+                timeMillis = timeMillis
+            )
+        }
+    }
+
+    fun cancelMirrorNotification(id: String) {
+        val target = _savedDevice.value ?: _devices.value.firstOrNull { it.isPaired } ?: return
+        scope.launch {
+            getOrConnectLink(target)?.cancelNotification(id)
+        }
+    }
 }
