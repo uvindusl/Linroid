@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 val runCommands by viewModel.runCommands.collectAsState()
                 val ringingFrom by viewModel.ringingFromDevice.collectAsState()
                 val receivedFile by viewModel.receivedFile.collectAsState()
+                val tailscaleIp by viewModel.tailscaleIp.collectAsState()
                 var step by remember { mutableStateOf(OnboardingStep.WELCOME) }
 
                 when {
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
                             device = active,
                             phoneName = viewModel.phoneName,
                             phoneId = viewModel.phoneId,
+                            tailscaleIp = tailscaleIp,
                             dynamicColorEnabled = dynamicColor,
                             remoteClipboard = remoteClipboard,
                             mprisState = mprisState,
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
                             onOpenCommands = { viewModel.loadRunCommands(active) },
                             onRunCommand = { viewModel.executeRunCommand(active, it) },
                             onDynamicColorChange = { viewModel.setDynamicColor(it) },
+                            onTailscaleIpChange = { viewModel.setTailscaleIp(it) },
                             onDistroChange = { viewModel.updateSavedDistro(it) },
                             onUnpair = {
                                 step = OnboardingStep.WELCOME
@@ -149,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 OnboardingStep.CONNECTION -> ConnectionUI(
                                     devices = devices,
                                     onRefresh = { viewModel.refresh() },
+                                    onProbeIp = { viewModel.probeManualIp(it) },
                                     onPairDevice = { viewModel.pairDevice(it) },
                                     onContinue = { device ->
                                         viewModel.savePairedDevice(device)

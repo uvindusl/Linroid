@@ -471,6 +471,50 @@ class LanLink (
         startReader(scope, tlsSocket)
     }
 
+    /** Mirror notification to connected device */
+    suspend fun sendNotification(
+        id: String,
+        appName: String,
+        title: String,
+        text: String,
+        isClearable: Boolean = true,
+        timeMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        val ticker = if (title.isNotBlank() && text.isNotBlank()) {
+            "$title: $text"
+        } else {
+            title.ifBlank { text }
+        }
+        return sendPacket(
+            NetworkPacket(
+                type =NetworkPacket.TYPE_NOTIFICATION,
+                body = JSONObject().apply {
+                    put("id", id)
+                    put("appName", appName)
+                    put("title", title)
+                    put("text", text)
+                    put("ticker", ticker)
+                    put("isClearable", isClearable)
+                    put("time", timeMillis.toString())
+                }
+            )
+
+        )
+    }
+
+    // tell the kde connect to this notification was dismissed on android
+    suspend fun cancelNotification(id: String): Boolean {
+        return sendPacket(
+            NetworkPacket(
+                type = NetworkPacket.TYPE_NOTIFICATION,
+                body = JSONObject().apply {
+                    put("id", id)
+                    put("isCancel", true)
+                }
+            )
+        )
+    }
+
     companion object {
         /**
          * Completes the KDE Connect handshake for an incoming TCP connection from Linux:
