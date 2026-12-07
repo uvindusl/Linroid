@@ -22,7 +22,8 @@ object DeviceIdentity{
         NetworkPacket.TYPE_MPRIS,
         NetworkPacket.TYPE_SYSTEMVOLUME,
         NetworkPacket.TYPE_SHARE_REQUEST,
-        NetworkPacket.TYPE_FINDMYPHONE_REQUEST
+        NetworkPacket.TYPE_FINDMYPHONE_REQUEST,
+        NetworkPacket.TYPE_NOTIFICATION_REQUEST
     )
 
     private val outgoingCapabilities = listOf(
@@ -35,7 +36,8 @@ object DeviceIdentity{
         NetworkPacket.TYPE_MPRIS_REQUEST,
         NetworkPacket.TYPE_SYSTEMVOLUME_REQUEST,
         NetworkPacket.TYPE_SHARE_REQUEST,
-        NetworkPacket.TYPE_FINDMYPHONE_REQUEST
+        NetworkPacket.TYPE_FINDMYPHONE_REQUEST,
+        NetworkPacket.TYPE_NOTIFICATION
     )
 
     fun getDeviceId(context: Context): String {

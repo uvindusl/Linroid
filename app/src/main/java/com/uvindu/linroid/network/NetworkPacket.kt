@@ -41,6 +41,8 @@ data class NetworkPacket(
         const val TYPE_SYSTEMVOLUME = "kdeconnect.systemvolume"
         const val TYPE_SYSTEMVOLUME_REQUEST = "kdeconnect.systemvolume.request"
         const val TYPE_FINDMYPHONE_REQUEST = "kdeconnect.findmyphone.request"
+        const val TYPE_NOTIFICATION = "kdeconnect.notification"
+        const val TYPE_NOTIFICATION_REQUEST = "kdeconnect.notifcation.request"
 
         fun fromJson(line: String): NetworkPacket? {
             return try {
