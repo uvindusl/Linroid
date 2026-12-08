@@ -1,3 +1,4 @@
+<!-- <img width="512" height="512" alt="linroid" src="https://github.com/user-attachments/assets/3238640a-978e-4493-bce5-46870e549bba" /> -->
 # Linroid
 
 A modern **Material 3** Android client for **KDE Connect**, built with Kotlin and Jetpack Compose.
