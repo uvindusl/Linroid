@@ -1,4 +1,4 @@
-# Linroi
+# Linroid
 
 A modern **Material 3** Android client for **KDE Connect**, built with Kotlin and Jetpack Compose.
 
