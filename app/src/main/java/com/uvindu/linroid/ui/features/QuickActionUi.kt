@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -31,6 +32,7 @@ import com.uvindu.linroid.ui.components.sheets.MediaControlSheet
 import com.uvindu.linroid.ui.components.sheets.RemoteInputSheet
 import com.uvindu.linroid.ui.components.sheets.RunCommandsSheet
 import com.uvindu.linroid.ui.components.sheets.ShareFilesSheet
+import com.uvindu.linroid.ui.components.sheets.SystemMenuSheet
 import com.uvindu.linroid.ui.theme.LinroidTheme
 
 private data class QuickActionEntry(
@@ -90,6 +92,14 @@ private val quickActions = listOf(
         icon = Icons.Rounded.Settings,
         badgeColor = Color(0xFFFFC8D8),
         iconTint = Color(0xFF66102F)
+    ),
+    QuickActionEntry(
+        id = "system",
+        title = "System Power",
+        subtitle = "Lock, suspend, hibernate, reboot, shutdown",
+        icon = Icons.Rounded.Lock,
+        badgeColor = Color(0xFFD5B8FF),
+        iconTint = Color(0xFF3E1878)
     )
 )
 
@@ -120,6 +130,7 @@ fun QuickActionUi(
     var showRemoteSheet by remember { mutableStateOf(false) }
     var showMediaSheet by remember { mutableStateOf(false) }
     var showCommandsSheet by remember { mutableStateOf(false) }
+    var showSystemSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -148,6 +159,10 @@ fun QuickActionUi(
                         "commands" -> {
                             onOpenCommands()
                             showCommandsSheet = true
+                        }
+                        "system" -> {
+                            onOpenCommands()
+                            showSystemSheet = true
                         }
                         else -> onFeatureClick(item.title)
                     }
@@ -211,6 +226,15 @@ fun QuickActionUi(
         RunCommandsSheet(
             commands = runCommands,
             onDismiss = { showCommandsSheet = false },
+            onRefresh = onOpenCommands,
+            onRunCommand = onRunCommand
+        )
+    }
+
+    if (showSystemSheet) {
+        SystemMenuSheet(
+            commands = runCommands,
+            onDismiss = { showSystemSheet = false },
             onRefresh = onOpenCommands,
             onRunCommand = onRunCommand
         )
