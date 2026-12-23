@@ -106,20 +106,44 @@ class LanDiscovery(
         }
     }
 
-    /** Sends a unicast UDP identity packet directly to a known IP (e.g. Tailscale 100.x.y.z). */
+    /** Sends a unicast UDP + direct TCP identity packet to a known IP (e.g. Tailscale 100.x.y.z). */
     fun probeHost(ip: String, scope: CoroutineScope) {
         val cleanIp = ip.trim()
         if (cleanIp.isEmpty()) return
         scope.launch(Dispatchers.IO) {
+            val payload = DeviceIdentity.buildIdentityPacket(context).toJsonLine()
+            val bytes = payload.toByteArray(Charsets.UTF_8)
+
+            // 1. Unicast UDP identity
             try {
-                val bytes = DeviceIdentity.buildIdentityPacket(context).toJsonLine().toByteArray(Charsets.UTF_8)
                 val target = InetAddress.getByName(cleanIp)
                 DatagramSocket().use { sendSocket ->
                     sendSocket.send(DatagramPacket(bytes, bytes.size, target, DeviceIdentity.DEFAULT_PORT))
                 }
             } catch (e: Exception) {
-                Log.e("LanDiscovery", "Unicast probe error ($cleanIp): ${e.message}")
+                Log.e("LanDiscovery", "UDP probe error ($cleanIp): ${e.message}")
             }
+
+            // 2. Direct TCP identity (ensures kdeconnectd sees the phone even if UDP is dropped)
+            try {
+                java.net.Socket().use { tcp ->
+                    tcp.connect(InetSocketAddress(cleanIp, DeviceIdentity.DEFAULT_PORT), 2000)
+                    tcp.getOutputStream().apply {
+                        write(bytes)
+                        flush()
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("LanDiscovery", "TCP probe error ($cleanIp): ${e.message}")
+            }
+        }
+    }
+
+    /** Registers a device discovered via incoming TCP connection (e.g. Tailscale). */
+    fun registerDiscoveredDevice(device: Device) {
+        _discoveredDevices.update { current ->
+            val existing = current[device.id]
+            current + (device.id to device.copy(isPaired = existing?.isPaired ?: device.isPaired))
         }
     }
 

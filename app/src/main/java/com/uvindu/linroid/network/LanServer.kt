@@ -2,6 +2,7 @@ package com.uvindu.linroid.network
 
 import android.content.Context
 import android.util.Log
+import com.uvindu.linroid.model.Device
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +17,7 @@ class LanServer(
     private val context: Context,
     private val expectedPeerCertProvider: (String) -> ByteArray?,
     private val onPeerCert: (String, ByteArray) -> Unit,
+    private val onDeviceDiscovered: (Device) -> Unit = {},
     private val onLinkAccepted: (String, LanLink) -> Unit,
     private val onPacketReceived: (String, String, NetworkPacket) -> Unit,
     private val onDisconnected: (String) -> Unit
@@ -41,6 +43,7 @@ class LanServer(
                             scope = scope,
                             expectedPeerCertProvider = expectedPeerCertProvider,
                             onPeerCert = onPeerCert,
+                            onDeviceDiscovered = onDeviceDiscovered,
                             onPacketReceived = onPacketReceived,
                             onDisconnected = onDisconnected
                         )

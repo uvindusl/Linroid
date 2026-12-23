@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import com.uvindu.linroid.model.Device
+import com.uvindu.linroid.model.DeviceType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +47,7 @@ class LanLink (
     suspend fun connect(scope: CoroutineScope): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val plainSocket = Socket()
-            plainSocket.connect(InetSocketAddress(ipAddress, tcpPort), 5000)
+            plainSocket.connect(InetSocketAddress(ipAddress, tcpPort), 1500)
 
             // Step 1: Send identity over plain TCP before TLS upgrade (KDE Connect protocol)
             val plainWriter = BufferedWriter(
@@ -570,6 +572,7 @@ class LanLink (
             scope: CoroutineScope,
             expectedPeerCertProvider: (String) -> ByteArray?,
             onPeerCert: (String, ByteArray) -> Unit,
+            onDeviceDiscovered: (Device) -> Unit = {},
             onPacketReceived: (String, String, NetworkPacket) -> Unit,
             onDisconnected: (String) -> Unit
         ): Pair<String, LanLink>? = withContext(Dispatchers.IO) {
@@ -581,8 +584,24 @@ class LanLink (
 
                 val deviceId = identityPacket.body.optString("deviceId", "")
                 val deviceName = identityPacket.body.optString("deviceName", "Linux")
+                val rawType = identityPacket.body.optString("deviceType", "laptop")
+                val deviceType = if (rawType.equals("laptop", ignoreCase = true)) {
+                    DeviceType.LAPTOP
+                } else {
+                    DeviceType.DESKTOP
+                }
                 val ip = plainSocket.inetAddress?.hostAddress ?: return@withContext null
                 if (deviceId.isBlank()) return@withContext null
+
+                onDeviceDiscovered(
+                    Device(
+                        id = deviceId,
+                        name = deviceName,
+                        deviceType = deviceType,
+                        ipAddress = ip,
+                        isReachable = true
+                    )
+                )
 
                 val expectedCert = expectedPeerCertProvider(deviceId)
                 val sslContext = CertificationManager.createSslContext(

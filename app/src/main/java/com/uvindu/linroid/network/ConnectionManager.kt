@@ -84,6 +84,7 @@ class ConnectionManager private constructor(private val context: Context) {
         context = context,
         expectedPeerCertProvider = { deviceId -> getSavedCert(deviceId) },
         onPeerCert = { deviceId, cert -> peerCerts[deviceId] = cert },
+        onDeviceDiscovered = { device -> discovery.registerDiscoveredDevice(device) },
         onLinkAccepted = { deviceId, link ->
             links[deviceId]?.close()
             links[deviceId] = link
@@ -188,6 +189,8 @@ class ConnectionManager private constructor(private val context: Context) {
     fun probeManualIp(ip: String) {
         val clean = ip.trim()
         if (clean.isEmpty()) return
+        prefs.edit { putString("tailscale_ip", clean) }
+        _tailscaleIp.value = clean
         discovery.probeHost(clean, scope)
         _statusMessage.value = "Scanning $clean…"
     }
@@ -419,7 +422,12 @@ class ConnectionManager private constructor(private val context: Context) {
             lastError = result.exceptionOrNull()
         }
 
-        _statusMessage.value = "Connection failed: ${lastError?.message}"
+        val errMsg = lastError?.message.orEmpty()
+        _statusMessage.value = if ("certificate mismatch" in errMsg.lowercase()) {
+            "Certificate mismatch — Unpair in Settings and pair again"
+        } else {
+            "Connection failed: $errMsg"
+        }
         return null
     }
 
