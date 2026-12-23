@@ -28,6 +28,12 @@ class MediaNotificationManager(
 ) {
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
 
+    private var lastTitle: String? = null
+    private var lastArtist: String? = null
+    private var lastIsPlaying: Boolean? = null
+    private var lastArtHash: Int? = null
+    private var lastNotifyTimeMs: Long = 0L
+
     private val mediaSession = MediaSession(context, "LinroidMpris").apply {
         setCallback(object : MediaSession.Callback() {
             override fun onPlay() {
@@ -54,6 +60,23 @@ class MediaNotificationManager(
             dismiss()
             return
         }
+
+        val artHash = state.albumArtBytes?.contentHashCode()
+        val unchanged = state.title == lastTitle &&
+            state.artist == lastArtist &&
+            state.isPlaying == lastIsPlaying &&
+            artHash == lastArtHash
+        if (unchanged) return
+
+        val now = System.currentTimeMillis()
+        val playStateOrTrackChanged = state.title != lastTitle || state.isPlaying != lastIsPlaying
+        if (!playStateOrTrackChanged && now - lastNotifyTimeMs < 400L) return
+
+        lastTitle = state.title
+        lastArtist = state.artist
+        lastIsPlaying = state.isPlaying
+        lastArtHash = artHash
+        lastNotifyTimeMs = now
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -118,6 +141,10 @@ class MediaNotificationManager(
     }
 
     fun dismiss() {
+        lastTitle = null
+        lastArtist = null
+        lastIsPlaying = null
+        lastArtHash = null
         notificationManager?.cancel(NOTIFICATION_ID)
     }
 

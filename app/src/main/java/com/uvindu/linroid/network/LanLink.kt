@@ -515,12 +515,13 @@ class LanLink (
                 context = context,
                 expectedPeerCert = expectedPeerCert
             )
-            val serverSocket = (sslContext.serverSocketFactory.createServerSocket(0) as SSLServerSocket).apply {
+            val serverSocket = openPayloadServerSocket(sslContext).apply {
                 needClientAuth = true
                 soTimeout = 4000
             }
 
             serverSocket.use { server ->
+                Log.d("LanLink", "Sending notif icon (${iconPng.size}B) on port ${server.localPort}")
                 val sent = sendPacket(
                     NetworkPacket(
                         type = NetworkPacket.TYPE_NOTIFICATION,
@@ -537,8 +538,9 @@ class LanLink (
                         tls.outputStream.write(iconPng)
                         tls.outputStream.flush()
                     }
-                } catch (_: Exception) {
-                    // Linux may skip downloading if it already cached this payloadHash
+                    Log.d("LanLink", "Linux downloaded notif icon successfully")
+                } catch (e: Exception) {
+                    Log.d("LanLink", "Notif icon download skipped/timed out: ${e.message}")
                 }
             }
             true
@@ -562,6 +564,16 @@ class LanLink (
     }
 
     companion object {
+        private fun openPayloadServerSocket(sslContext: javax.net.ssl.SSLContext): SSLServerSocket {
+            for (port in 1739..1764) {
+                try {
+                    return sslContext.serverSocketFactory.createServerSocket(port) as SSLServerSocket
+                } catch (_: Exception) {
+                }
+            }
+            return sslContext.serverSocketFactory.createServerSocket(0) as SSLServerSocket
+        }
+
         /**
          * Completes the KDE Connect handshake for an incoming TCP connection from Linux:
          * reads Linux's identity packet, upgrades to TLS (phone acts as TLS client), and returns a live LanLink.
