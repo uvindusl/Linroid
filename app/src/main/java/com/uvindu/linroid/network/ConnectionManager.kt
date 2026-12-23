@@ -630,7 +630,8 @@ class ConnectionManager private constructor(private val context: Context) {
         title: String,
         text: String,
         isClearable: Boolean,
-        timeMillis: Long
+        timeMillis: Long,
+        iconPng: ByteArray? = null
     ) {
         val target = _savedDevice.value ?: _devices.value.firstOrNull { it.isPaired } ?: return
         scope.launch {
@@ -640,7 +641,8 @@ class ConnectionManager private constructor(private val context: Context) {
                 title = title,
                 text = text,
                 isClearable = isClearable,
-                timeMillis = timeMillis
+                timeMillis = timeMillis,
+                iconPng = iconPng
             )
         }
     }

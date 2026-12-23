@@ -471,35 +471,79 @@ class LanLink (
         startReader(scope, tlsSocket)
     }
 
-    /** Mirror notification to connected device */
+    /** Mirrors an Android notification (with optional PNG app icon payload) to the Linux desktop. */
     suspend fun sendNotification(
         id: String,
         appName: String,
         title: String,
         text: String,
         isClearable: Boolean = true,
-        timeMillis: Long = System.currentTimeMillis()
-    ): Boolean {
+        timeMillis: Long = System.currentTimeMillis(),
+        iconPng: ByteArray? = null
+    ): Boolean = withContext(Dispatchers.IO) {
         val ticker = if (title.isNotBlank() && text.isNotBlank()) {
             "$title: $text"
         } else {
             title.ifBlank { text }
         }
-        return sendPacket(
-            NetworkPacket(
-                type =NetworkPacket.TYPE_NOTIFICATION,
-                body = JSONObject().apply {
-                    put("id", id)
-                    put("appName", appName)
-                    put("title", title)
-                    put("text", text)
-                    put("ticker", ticker)
-                    put("isClearable", isClearable)
-                    put("time", timeMillis.toString())
-                }
-            )
 
-        )
+        val body = JSONObject().apply {
+            put("id", id)
+            put("appName", appName)
+            put("title", title)
+            put("text", text)
+            put("ticker", ticker)
+            put("isClearable", isClearable)
+            put("time", timeMillis.toString())
+        }
+
+        if (iconPng == null || iconPng.isEmpty()) {
+            return@withContext sendPacket(
+                NetworkPacket(type = NetworkPacket.TYPE_NOTIFICATION, body = body)
+            )
+        }
+
+        return@withContext try {
+            val md5 = java.security.MessageDigest.getInstance("MD5")
+                .digest(iconPng)
+                .joinToString("") { "%02x".format(it) }
+            body.put("payloadHash", md5)
+
+            val sslContext = CertificationManager.createSslContext(
+                context = context,
+                expectedPeerCert = expectedPeerCert
+            )
+            val serverSocket = (sslContext.serverSocketFactory.createServerSocket(0) as SSLServerSocket).apply {
+                needClientAuth = true
+                soTimeout = 4000
+            }
+
+            serverSocket.use { server ->
+                val sent = sendPacket(
+                    NetworkPacket(
+                        type = NetworkPacket.TYPE_NOTIFICATION,
+                        body = body,
+                        payloadSize = iconPng.size.toLong(),
+                        payloadTransferInfo = JSONObject().put("port", server.localPort)
+                    )
+                )
+                if (!sent) return@withContext false
+
+                try {
+                    val client = server.accept() as SSLSocket
+                    client.use { tls ->
+                        tls.outputStream.write(iconPng)
+                        tls.outputStream.flush()
+                    }
+                } catch (_: Exception) {
+                    // Linux may skip downloading if it already cached this payloadHash
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.e("LanLink", "Notification icon send error: ${e.message}")
+            sendPacket(NetworkPacket(type = NetworkPacket.TYPE_NOTIFICATION, body = body))
+        }
     }
 
     // tell the kde connect to this notification was dismissed on android
